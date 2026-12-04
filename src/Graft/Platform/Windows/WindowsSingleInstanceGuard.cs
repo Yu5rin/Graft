@@ -50,7 +50,7 @@ public sealed class WindowsSingleInstanceGuard : ISingleInstanceGuard
             return false;
         }
 
-        ShowWindow(hwnd, SwRestore);
+        RestoreIfMinimized(hwnd);
 
         // 機能追加: クリップボード監視での前面化はこの戻り値を見て縮退をログに残す
         // （呼び出し側のコメント参照）。SetForegroundWindowはOSのフォーカス窃取防止により
@@ -70,7 +70,7 @@ public sealed class WindowsSingleInstanceGuard : ISingleInstanceGuard
         // ハンドルへ直接ShowWindow・SetForegroundWindowを呼ぶ。
         if (handle != IntPtr.Zero)
         {
-            ShowWindow(handle, SwRestore);
+            RestoreIfMinimized(handle);
 
             if (SetForegroundWindow(handle))
             {
@@ -164,6 +164,28 @@ public sealed class WindowsSingleInstanceGuard : ISingleInstanceGuard
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr FindWindow(string? lpClassName, string lpWindowName);
+
+    /// <summary>
+    /// 最小化されているときだけ、元の状態へ戻す。
+    /// <para>
+    /// 【なぜ状態を確かめるのか（実機の報告）】 以前は前面化のたびに <c>ShowWindow(SW_RESTORE)</c> を無条件に呼んでいた。
+    /// <c>SW_RESTORE</c> は「最小化または<b>最大化</b>されたウィンドウを、元の大きさと位置へ戻す」命令なので、
+    /// 最大化した Graft が背面にあるときにクリップボード監視でコードを検出すると、前面化のたびに
+    /// 最大化が解除されて、通常のウィンドウに戻っていた（多重起動を検出したときの前面化も同じ）。
+    /// </para>
+    /// <para>
+    /// 最小化されているウィンドウに <c>SW_RESTORE</c> を使うと、最小化する前の状態（最大化していたなら最大化）へ戻るので、
+    /// 最小化のときだけ呼べば足りる。最小化でなければ呼ばず、いまの状態（最大化・通常）をそのまま保つ。
+    /// 別プロセスのウィンドウを前面に出す <c>WindowsForeground.BringToFront</c> は、最初からこの書き方。
+    /// </para>
+    /// </summary>
+    private static void RestoreIfMinimized(IntPtr hwnd)
+    {
+        if (IsIconic(hwnd)) ShowWindow(hwnd, SwRestore);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
