@@ -562,10 +562,19 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
         return new ApplyEngine(new BackupManager(appPaths), new RevisionStore(appPaths, trash), matchEngine);
     }
 
-    private static void RestoreWindow(Window window)
+    /// <summary>
+    /// トレイからの復帰・貼り付けのホットキー・クリップボード検出の代替経路で、Graft の窓を表示して前面へ出す。
+    /// <para>
+    /// 【最小化のときだけ <c>Normal</c> へ戻す（実機の報告）】 以前は状態を問わず <c>WindowState = Normal</c> にしていたため、
+    /// 最大化した窓でこの経路を通ると、最大化が解除されて通常の窓に戻っていた。最小化（トレイへ隠すときも最小化にしてから
+    /// 隠す）のときだけ <c>Normal</c> を指定する。最小化の前に最大化していた窓は、OS が最大化へ戻す。最大化・通常の窓は、
+    /// 状態を変えずに前面へ出すだけにする。
+    /// </para>
+    /// </summary>
+    internal static void RestoreWindow(Window window)
     {
         window.Show();
-        window.WindowState = WindowState.Normal;
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         window.Activate();
     }
 

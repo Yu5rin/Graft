@@ -263,6 +263,69 @@ public class ClipboardActivationTests
         tray.BalloonCallCount.Should().Be(0, "「アクティブ表示」設定ではトレイ通知は呼ばれず前面化のみ行われる");
     }
 
+    // ------------------------------------------------------------------
+    // 実機の報告: 最大化した Graft が、クリップボード監視でコードを検出するたびに、通常のウィンドウへ戻っていた。
+    //
+    // 原因は、前面化の処理が状態を確かめずに「元の大きさへ戻す」命令（Windows の SW_RESTORE、Avalonia の
+    // WindowState = Normal）を呼んでいたこと。最大化した窓に使うと最大化が解除される。Windows の
+    // ShowWindow 呼び出し側（WindowsSingleInstanceGuard。IsIconic で最小化のときだけ呼ぶ）は Linux では
+    // 動かせないので、ここでは Avalonia 側の RestoreWindow と、それを使う前面化の経路で「最大化が保たれる」ことと、
+    // 「最小化は戻る」ことを確かめる。
+    // ------------------------------------------------------------------
+
+    [AvaloniaFact(DisplayName = "実機不具合の回帰: 最大化した窓を RestoreWindow で前面へ出しても、最大化は解除されない")]
+    public void 最大化した窓はRestoreWindowで解除されない()
+    {
+        var window = new Window();
+        window.Show();
+        window.WindowState = WindowState.Maximized;
+
+        StartupCoordinator.RestoreWindow(window);
+
+        window.WindowState.Should().Be(WindowState.Maximized,
+            "最大化した窓を前面へ出すだけの操作で、通常のウィンドウへ戻してはいけない（トレイからの復帰・貼り付けのホットキー・クリップボード検出の代替経路が通る）");
+    }
+
+    [AvaloniaFact(DisplayName = "最小化した窓は RestoreWindow で元に戻る")]
+    public void 最小化した窓はRestoreWindowで戻る()
+    {
+        var window = new Window();
+        window.Show();
+        window.WindowState = WindowState.Minimized;
+
+        StartupCoordinator.RestoreWindow(window);
+
+        window.WindowState.Should().NotBe(WindowState.Minimized, "最小化のままでは、前面に出したことにならない");
+    }
+
+    [AvaloniaFact(DisplayName = "実機不具合の回帰: 反応時の挙動が「アクティブ表示」の代替経路でも、最大化した窓は最大化のまま")]
+    public void 代替経路でも最大化は保たれる()
+    {
+        var tray = new FakeTrayIcon();
+        var window = new Window();
+        window.Show();
+        window.WindowState = WindowState.Maximized;
+
+        StartupCoordinator.HandleClipboardActivationFallback(tray, window, "active");
+
+        window.WindowState.Should().Be(WindowState.Maximized);
+    }
+
+    [AvaloniaFact(DisplayName = "実機不具合の回帰: クリップボード検出の前面化で、背面にある最大化した窓は最大化のまま")]
+    public void 前面化で背面の最大化した窓は最大化のまま()
+    {
+        var singleInstance = new FakeSingleInstanceGuard();
+        var window = new Window();
+        window.Show();
+        window.WindowState = WindowState.Maximized; // 最大化したまま、背面にある状態。
+
+        var outcome = StartupCoordinator.ActivateWindowOnPatchDetected(
+            singleInstance, window, MainWindowTitle, activateOnDetectSetting: true, isAlreadyForeground: false);
+
+        outcome.Should().Be(ClipboardActivationOutcome.Activated);
+        window.WindowState.Should().Be(WindowState.Maximized, "前面化の前処理で、最大化を解除してはいけない");
+    }
+
     /// <summary>実際のクリップボードに触れないフェイク（ClipboardWatchTests.csと同じもの）。</summary>
     private sealed class FakeClipboardAccess : IClipboardAccess
     {
