@@ -90,7 +90,7 @@ public sealed class VbaWorkbookPickerViewModel : ObservableObject
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         RefreshCommand = new AsyncRelayCommand(LoadAsync, () => !IsBusy, context: "Excel ブック一覧の更新");
-        BrowseMirrorFolderCommand = new AsyncRelayCommand(BrowseMirrorFolderAsync, () => !IsBusy, context: "ミラーフォルダの選択");
+        BrowseMirrorFolderCommand = new AsyncRelayCommand(BrowseMirrorFolderAsync, () => !IsBusy, context: "Graft のファイルのフォルダの選択");
     }
 
     /// <summary>起動中のブック。</summary>
@@ -261,7 +261,7 @@ public sealed class VbaWorkbookPickerViewModel : ObservableObject
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
-                Error = GraftIssue.Of(ErrorCode.E201, $"ミラーフォルダのパスが正しくありません: {ex.Message}", path: MirrorFolder);
+                Error = GraftIssue.Of(ErrorCode.E201, $"Graft のファイルのフォルダのパスが正しくありません: {ex.Message}", path: MirrorFolder);
                 return false;
             }
 
@@ -291,7 +291,7 @@ public sealed class VbaWorkbookPickerViewModel : ObservableObject
 
     private async Task BrowseMirrorFolderAsync()
     {
-        var folder = await _dialogs.PickFolderAsync("ミラーフォルダの場所を選択").ConfigureAwait(true);
+        var folder = await _dialogs.PickFolderAsync("Graft のファイルのフォルダの場所を選択").ConfigureAwait(true);
         if (!string.IsNullOrEmpty(folder)) MirrorFolder = folder;
     }
 

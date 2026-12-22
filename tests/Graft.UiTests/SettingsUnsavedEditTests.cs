@@ -566,7 +566,7 @@ public class SettingsUnsavedEditTests : IDisposable
             return Task.FromResult(Answers.Count > 0 ? Answers.Dequeue() : null);
         }
 
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<string?> PromptAsync(string title, string message, string? initial = null) => Task.FromResult(initial);
 

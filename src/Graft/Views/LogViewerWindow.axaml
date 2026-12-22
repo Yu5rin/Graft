@@ -23,7 +23,7 @@
         入れているのは、ボタンでのコピーに加えてマウスでの範囲選択・部分コピーもできる
         ようにするため（不具合報告で該当行だけ貼り付けたい場合を考慮）。
     -->
-    <Grid RowDefinitions="Auto,*,Auto,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
 
         <StackPanel Grid.Row="0" Margin="16,16,16,8">
             <TextBlock Text="最新のログ"
@@ -38,7 +38,9 @@
                        AutomationProperties.Name="表示中のログファイル" />
         </StackPanel>
 
-        <Border Grid.Row="1" Margin="16,0,16,8"
+        <local:FindBar x:Name="Finder" Grid.Row="1" />
+
+        <Border Grid.Row="2" Margin="16,0,16,8"
                 Background="{DynamicResource BgSurface}"
                 BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1">
             <TextBox x:Name="LogContentText"
@@ -62,14 +64,19 @@
             安全だという誤解を与えていたため、コピーボタンのすぐ上に常時表示の注意書きを置く
             （非表示にできる設定は設けない。不具合報告に貼る直前に必ず目に入ることを優先する）。
         -->
-        <TextBlock Grid.Row="2" Margin="16,0,16,8"
+        <TextBlock Grid.Row="3" Margin="16,0,16,8"
                    Foreground="{DynamicResource TextSecondary}"
                    FontSize="{DynamicResource CaptionFontSize}"
                    TextWrapping="Wrap"
                    Text="この内容にはWindowsのユーザー名・フォルダ名・サーバ名が含まれます。公開の場に貼る前にご確認ください。"
                    AutomationProperties.Name="ログに含まれる情報についての注意" />
 
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,0,16,16">
+        <Button x:Name="FindButton" Grid.Row="4" HorizontalAlignment="Left" Margin="16,0,16,16"
+                Content="検索 (Ctrl+F)" AutomationProperties.Name="ログを検索"
+                local:HelpTip.Standard="ログから語を探します。"
+                local:HelpTip.Detailed="検索欄を開き、表示しているログから語を探します。Ctrl+Fでも開けます。" />
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,0,16,16">
             <Button Content="コピー" Click="OnCopyClicked" Margin="0,0,8,0"
                     AutomationProperties.Name="ログの内容をコピー"
                     local:HelpTip.Standard="表示している内容をすべてクリップボードへコピーします。"

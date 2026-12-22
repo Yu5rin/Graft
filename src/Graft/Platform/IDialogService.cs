@@ -14,8 +14,14 @@ namespace Graft.Platform;
 /// </summary>
 public interface IDialogService
 {
-    /// <summary>OK/キャンセルの確認ダイアログを表示する。</summary>
-    Task<bool> ConfirmAsync(string title, string message);
+    /// <summary>
+    /// 「<paramref name="actionLabel"/>（実行）／やめる」の確認ダイアログを表示する。
+    /// <para>
+    /// ラベルを必須の引数にしているのは、「OK／キャンセル」では押すと何が起きるかがボタンから分からないため。
+    /// 呼び出し側は「削除する」「取り消す」のような動詞を必ず渡す。
+    /// </para>
+    /// </summary>
+    Task<bool> ConfirmAsync(string title, string message, string actionLabel);
 
     /// <summary>
     /// 3択の確認ダイアログを表示する。未保存ファイルを閉じるとき（v2.0 仕様書4.3）のように
@@ -99,16 +105,16 @@ public interface IDialogService
     }
 
     /// <summary>
-    /// 取り返しのつかない操作の確認。「<paramref name="actionLabel"/>（実行）／キャンセル」の2択で、
-    /// <b>既定のボタン（Enter）はキャンセル</b>にする。<see cref="ConfirmAsync"/> は「OK」が既定なので、
+    /// 取り返しのつかない操作の確認。「<paramref name="actionLabel"/>（実行）／やめる」の2択で、
+    /// <b>既定のボタン（Enter）はやめる</b>にする。<see cref="ConfirmAsync"/> は実行が既定なので、
     /// 履歴の削除のように、うっかり Enter を押すと戻せなくなる操作には使わない。
     /// </summary>
-    /// <returns>実行を選んだら true。キャンセル・×で閉じたら false。</returns>
+    /// <returns>実行を選んだら true。やめる・×で閉じたら false。</returns>
     /// <remarks>
     /// 既定実装は <see cref="ConfirmAsync"/> に委ねるだけのフォールバック（ボタンの並びと既定は変わらない。
     /// 台本で答えるテスト用フェイクと、常にキャンセル扱いの <see cref="Null.NullDialogService"/> は、これで足りる）。
-    /// 実際に既定をキャンセルにする実装は <see cref="AvaloniaDialogService"/> が明示的にオーバーライドする。
+    /// 実際に既定を「やめる」にする実装は <see cref="AvaloniaDialogService"/> が明示的にオーバーライドする。
     /// </remarks>
     Task<bool> ConfirmDestructiveAsync(string title, string message, string actionLabel)
-        => ConfirmAsync(title, message);
+        => ConfirmAsync(title, message, actionLabel);
 }

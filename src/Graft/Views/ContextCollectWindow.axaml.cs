@@ -223,6 +223,7 @@ public partial class ContextCollectWindow : Window
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         DataContext = viewModel;
+        WirePreview(viewModel);
         // Excel VBA 連携（仕様書_VBA連携 7.2）: 走査の前の自動 Pull で衝突したときのダイアログは、この窓がモーダルで
         // 開いている間、この窓を親にして出す。メインウィンドウを親にすると、モーダルの裏に回って操作できない。
         // 窓が閉じたら外す（窓を開かない経路——依頼文コピー——では、メインウィンドウが親の既定に戻る）。
@@ -248,6 +249,71 @@ public partial class ContextCollectWindow : Window
                     .ConfigureAwait(true);
             }
         };
+    }
+
+    /// <summary>プレビューの内容が古く、組み立て直しが要るか。</summary>
+    private bool _previewStale;
+
+    /// <summary>組み立ての最中か（同時に 2 つ走らせない）。</summary>
+    private bool _previewBuilding;
+
+    /// <summary>
+    /// 「プレビュー」はタブを開くだけで組み立てる（以前はタブと同じ名前のボタンが別にあり、ボタンを押してから
+    /// タブを開く必要があった）。タブを開いたとき、開いたまま収集モード・対象履歴・依頼の観点を変えたとき、
+    /// 走査が終わったとき、古い出力が捨てられたとき（ブックの情報の切り替え）に作り直す。
+    /// </summary>
+    private void WirePreview(ContextCollectViewModel viewModel)
+    {
+        // 窓は UI スレッドで作る。通知がどこから来ても同じ窓口へ積めるよう、ここで一度だけ捕まえる。
+        var dispatcher = Dispatcher.UIThread;
+        void Invalidate()
+        {
+            _previewStale = true;
+            // 値の変更の通知の中から組み立てを始めると、変更の途中の状態を読みうるので、後へ回す。
+            dispatcher.Post(() => _ = SafeHandler.RunAsync("コンテキストのプレビュー", () => BuildStalePreviewAsync(viewModel)));
+        }
+
+        MainTabs.SelectionChanged += (_, e) =>
+        {
+            // タブの中の一覧の選択の変化も、ここまで伝わってくる。タブ自体の切り替えだけを見る。
+            if (ReferenceEquals(e.Source, MainTabs) && ReferenceEquals(MainTabs.SelectedItem, PreviewTab)) Invalidate();
+        };
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(ContextCollectViewModel.SelectedMode):
+                case nameof(ContextCollectViewModel.SelectedRevision):
+                    Invalidate();
+                    break;
+                case nameof(ContextCollectViewModel.PreviewLines) when viewModel.PreviewLines.Count == 0:
+                    Invalidate();
+                    break;
+                // 走査中は組み立てられない。終わった時点で古ければ作る（失敗時は古い印が立たないので、繰り返さない）。
+                case nameof(ContextCollectViewModel.IsScanning) when !viewModel.IsScanning && _previewStale:
+                    Invalidate();
+                    break;
+            }
+        };
+        viewModel.Focus.Changed += (_, _) => Invalidate();
+    }
+
+    private async Task BuildStalePreviewAsync(ContextCollectViewModel viewModel)
+    {
+        if (_previewBuilding) return;
+        _previewBuilding = true;
+        try
+        {
+            while (_previewStale && ReferenceEquals(MainTabs.SelectedItem, PreviewTab) && !viewModel.IsScanning)
+            {
+                _previewStale = false;
+                await viewModel.ShowPreviewAsync().ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            _previewBuilding = false;
+        }
     }
 
     /// <summary>

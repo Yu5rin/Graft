@@ -341,7 +341,7 @@ public sealed class SearchViewModel : ObservableObject
                         $"実際の置換件数は表示より多くなります。対象ファイル自体に漏れはありません）。よろしいですか？";
             }
 
-            var confirmed = await _dialogs.ConfirmAsync("すべて置換", message).ConfigureAwait(true);
+            var confirmed = await _dialogs.ConfirmAsync("すべて置換", message, "置換する").ConfigureAwait(true);
             if (!confirmed) return;
 
             var outcome = await _engine.ReplaceInFilesAsync(targets, _project.Root, BuildOptions(), ReplaceText, cts.Token).ConfigureAwait(true);

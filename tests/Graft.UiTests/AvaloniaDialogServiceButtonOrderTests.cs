@@ -23,17 +23,18 @@ namespace Graft.UiTests;
 /// </summary>
 public class AvaloniaDialogServiceButtonOrderTests
 {
-    [AvaloniaFact(DisplayName = "実機不具合の回帰: ConfirmAsyncは「OK」「キャンセル」の順（肯定が左）で並び、OKが既定ボタン")]
+    [AvaloniaFact(DisplayName = "実機不具合の回帰: ConfirmAsyncは「実行（動詞）」「やめる」の順（肯定が左）で並び、実行が既定ボタン")]
     public void ConfirmAsyncのボタン順序と既定ボタンが正しい()
     {
         RunWithCapturedButtons(
-            () => new AvaloniaDialogService().ConfirmAsync("タイトル", "メッセージ"),
+            () => new AvaloniaDialogService().ConfirmAsync("タイトル", "メッセージ", "取り消す"),
             buttons =>
             {
-                buttons.Select(b => b.Content).Should().Equal(new object?[] { "OK", "キャンセル" },
-                    "Windowsの作法どおり肯定的な選択肢（OK）が左、キャンセルが右に来る必要がある");
-                buttons[0].IsDefault.Should().BeTrue("OKがEnterで実行される既定ボタンのはず");
-                buttons[1].IsCancel.Should().BeTrue("キャンセルがEscで実行されるはず");
+                buttons.Select(b => b.Content).Should().Equal(new object?[] { "取り消す", "やめる" },
+                    "渡した動詞が左、やめるが右に来る（何が起きるかがボタンから分かる）");
+                buttons[0].IsDefault.Should().BeTrue("実行がEnterで実行される既定ボタンのはず");
+                buttons[0].Classes.Should().Contain("primary");
+                buttons[1].IsCancel.Should().BeTrue("やめるがEscで実行されるはず");
             });
     }
 
@@ -44,7 +45,7 @@ public class AvaloniaDialogServiceButtonOrderTests
             () => new AvaloniaDialogService().ConfirmThreeWayAsync("タイトル", "メッセージ", "はい", "いいえ"),
             buttons =>
             {
-                buttons.Select(b => b.Content).Should().Equal(new object?[] { "はい", "いいえ", "キャンセル" },
+                buttons.Select(b => b.Content).Should().Equal(new object?[] { "はい", "いいえ", "やめる" },
                     "実機不具合の回帰確認: 以前は「キャンセル」「いいえ」「はい」の逆順だった");
                 buttons[0].IsDefault.Should().BeTrue("yesLabel（肯定）が既定ボタンのはず");
                 buttons[2].IsCancel.Should().BeTrue();
@@ -64,18 +65,19 @@ public class AvaloniaDialogServiceButtonOrderTests
             });
     }
 
-    [AvaloniaFact(DisplayName = "ConfirmDestructiveAsyncは「実行」「キャンセル」の順で並び、既定（Enter）はキャンセル。実行側は既定でない")]
+    [AvaloniaFact(DisplayName = "ConfirmDestructiveAsyncは「実行」「やめる」の順で並び、既定（Enter）はやめる。実行側は既定でなく、やめるは青くない")]
     public void ConfirmDestructiveAsyncの既定はキャンセル()
     {
         RunWithCapturedButtons(
             () => new AvaloniaDialogService().ConfirmDestructiveAsync("履歴を削除", "メッセージ", "削除する"),
             buttons =>
             {
-                buttons.Select(b => b.Content).Should().Equal(new object?[] { "削除する", "キャンセル" },
-                    "肯定が左、キャンセルが右（ほかの確認と同じ並び）");
+                buttons.Select(b => b.Content).Should().Equal(new object?[] { "削除する", "やめる" },
+                    "肯定が左、やめるが右（ほかの確認と同じ並び）");
                 buttons[0].IsDefault.Should().BeFalse("戻せない操作は、Enter だけでは実行されない");
-                buttons[1].IsDefault.Should().BeTrue("Enter はキャンセル");
-                buttons[1].IsCancel.Should().BeTrue("Esc もキャンセル");
+                buttons[1].IsDefault.Should().BeTrue("Enter はやめる");
+                buttons[1].IsCancel.Should().BeTrue("Esc もやめる");
+                buttons.Should().NotContain(b => b.Classes.Contains("primary"), "やめる側は既定でも青く塗らない");
             });
     }
 

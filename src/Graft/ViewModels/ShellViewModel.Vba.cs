@@ -45,7 +45,8 @@ public sealed partial class ShellViewModel
         var proceed = await _dialogs.ConfirmAsync(
             "未保存の変更を保存します",
             $"{subject}（{names}）に未保存の変更があります。保存してから{continuation}。" +
-            $"保存しない場合、これらのモジュールは{declinedResult}。よろしいですか？")
+            $"保存しない場合、これらのモジュールは{declinedResult}。よろしいですか？",
+            "保存して続ける")
             .ConfigureAwait(true);
         if (!proceed) return new VbaPullSaveOutcome(unsaved, false);
 

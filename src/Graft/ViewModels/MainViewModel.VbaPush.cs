@@ -219,7 +219,7 @@ public sealed partial class MainViewModel
 
         // 文字コードや作成の可否のように、やり直しても同じ結果になるものだけのときは「もう一度反映する」を出さない。
         var retryable = errors.Count == 0 || errors.Any(i => i.Code is not (ErrorCode.E811 or ErrorCode.E808));
-        var options = new List<VbaChoiceOption> { new("keep", "ファイルの変更は残す（未反映の印）", IsDefault: true) };
+        var options = new List<VbaChoiceOption> { new("keep", "ファイルの変更は残す（未反映の印）", IsDefault: true, IsCancel: true) };
         if (retryable) options.Add(new VbaChoiceOption("retry", "もう一度反映する"));
         if (undoRevision is int revision) options.Add(new VbaChoiceOption("undo", $"この適用（r{revision}）を取り消す"));
 
@@ -320,7 +320,7 @@ public sealed partial class MainViewModel
         => modules.Count == 0 ? Task.CompletedTask : _dialogs.ShowMessageAsync(
             "Excel 側にモジュールが残っています",
             $"次のモジュールは Excel 側に残っています: {string.Join("、", modules)}。" + Environment.NewLine +
-            "ミラーからは削除され、「削除保留」になります。Excel 側に戻したいときは、プロジェクトの右クリック「Excel から復元」を使ってください。");
+            "Graft のファイルからは削除され、「削除保留」になります。Excel 側に戻したいときは、プロジェクトの右クリック「Excel から復元」を使ってください。");
 
     // ------------------------------------------------------------------
     // 取り消し・復元の後の Push（7.4）

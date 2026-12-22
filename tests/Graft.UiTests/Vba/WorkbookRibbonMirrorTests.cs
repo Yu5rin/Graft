@@ -85,11 +85,11 @@ public class WorkbookRibbonMirrorTests : IDisposable
         r.Mirror(Ribbon14).Should().Be(RibbonPackageBuilder.SampleRibbon);
         context.Ribbon.IsFromMirror.Should().BeTrue();
         context.Ribbon.NoteText.Should().Be(VbaRibbonRowViewModel.MirrorContentNote);
-        context.Ribbon.StatusText.Should().Contain("Graft のミラーのファイル CustomUI/customUI14.xml").And.Contain("ブックへは反映済みです");
+        context.Ribbon.StatusText.Should().Contain("Graft のファイル CustomUI/customUI14.xml").And.Contain("ブックへは反映済みです");
         context.RibbonWarning.Should().BeNull();
 
         var text = await CollectedTextAsync(r).ConfigureAwait(true);
-        text.Should().Contain("Graft のミラーのファイル（CustomUI/customUI14.xml）の内容**です。ブックへは反映済みです。");
+        text.Should().Contain("Graft のファイル（CustomUI/customUI14.xml）の内容**です。ブックへは反映済みです。");
         text.Should().NotContain("最後に保存したときのファイルの内容");
         Count(text, "onAction=\"OnRun\"").Should().Be(1, "XML の全文は依頼文に 1 回だけ出す（16.14）");
         text.Should().Contain("| OnRun | onAction（button btnRun） | あります: Module1 |");

@@ -30,7 +30,7 @@
         全文をクリップボードへコピーする（表示上の装飾を含まないプレーンテキストの方が
         テキストエディタなどへの貼り付けや引用に扱いやすいため）。
     -->
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
 
         <StackPanel Grid.Row="0" Margin="16,16,16,8">
             <TextBlock Text="取扱説明書"
@@ -43,7 +43,9 @@
                        Margin="0,4,0,0" />
         </StackPanel>
 
-        <Border Grid.Row="1" Margin="16,0,16,8"
+        <local:FindBar x:Name="Finder" Grid.Row="1" />
+
+        <Border Grid.Row="2" Margin="16,0,16,8"
                 Background="{DynamicResource BgSurface}"
                 BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1">
             <ScrollViewer x:Name="ManualContentScroll"
@@ -67,7 +69,17 @@
             </ScrollViewer>
         </Border>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,0,16,16">
+        <!-- 長い文書のため、読んでいる途中から目次へ戻る道と、語を探す道を下に常に出す。 -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left" Margin="16,0,16,16" Spacing="8">
+            <Button x:Name="BackToTocButton" Content="目次へ戻る" AutomationProperties.Name="目次へ戻る"
+                    local:HelpTip.Standard="目次の位置へ戻ります。"
+                    local:HelpTip.Detailed="本文の先頭にある目次の位置へ戻ります。目次の項目を押すと、その章へ移ります。" />
+            <Button x:Name="FindButton" Content="検索 (Ctrl+F)" AutomationProperties.Name="本文を検索"
+                    local:HelpTip.Standard="本文から語を探します。"
+                    local:HelpTip.Detailed="検索欄を開き、説明書の本文から語を探します。Ctrl+Fでも開けます。" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,0,16,16">
             <Button Content="コピー" Click="OnCopyClicked" Margin="0,0,8,0"
                     AutomationProperties.Name="取扱説明書の内容をコピー"
                     local:HelpTip.Standard="表示している取扱説明書の全文をクリップボードへコピーします。"

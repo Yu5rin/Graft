@@ -197,7 +197,7 @@ public sealed class HookSettingsViewModel : ObservableObject
     {
         if (_selectedHook is not { } entry) return;
         var confirmed = await _dialogService
-            .ConfirmAsync("コマンドの削除", $"コマンド「{entry.Name}」を削除します。よろしいですか？")
+            .ConfirmAsync("コマンドの削除", $"コマンド「{entry.Name}」を削除します。よろしいですか？", "削除する")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

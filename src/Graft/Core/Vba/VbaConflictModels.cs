@@ -139,18 +139,23 @@ public sealed record VbaConflictDecision(bool Aborted, bool UndoApply, IReadOnly
 /// <param name="Id">結果として返す識別子。</param>
 /// <param name="Label">ボタンの文言。</param>
 /// <param name="IsDefault">Enter で押されるボタンか（1つだけ）。窓を選ばずに閉じたときの結果にもなる。</param>
+/// <param name="IsCancel">
+/// 何も進めない「やめる側」か。窓はこのボタンをいつも右端に置き、既定（Enter）でも青く塗らない
+/// （青が「進む」窓と「やめる」窓で混ざらないように）。
+/// </param>
 /// <param name="KeepOpenAction">
 /// 押しても窓を閉じずに実行する操作（null なら、押すと窓を閉じてこのボタンの <paramref name="Id"/> を選んだことになる）。
 /// VBA プロジェクトのロック（E803）の窓で「VBE を開いてロックを解除する」を出すために足した。利用者は VBE でロックを解いてから、
 /// 同じ窓で「解除したのでもう一度反映する」を選べる（窓を閉じてしまうと、選び直しのたびに失敗の窓が出直す）。
 /// 既定のボタンにはしない（Esc・× の結果は、窓を閉じる側の既定のボタンで決まる）。
 /// </param>
-public sealed record VbaChoiceOption(string Id, string Label, bool IsDefault = false, Func<Task>? KeepOpenAction = null);
+public sealed record VbaChoiceOption(
+    string Id, string Label, bool IsDefault = false, Func<Task>? KeepOpenAction = null, bool IsCancel = false);
 
 /// <summary>選択肢つきの確認ダイアログの要求。</summary>
 /// <param name="Title">タイトル。</param>
 /// <param name="Message">本文。</param>
-/// <param name="Options">ボタン（左から。既定のボタンは1つ）。</param>
+/// <param name="Options">ボタン（左から。ただし <see cref="VbaChoiceOption.IsCancel"/> は右端へ寄せる。既定のボタンは1つ）。</param>
 /// <param name="OpenWorkbookPath">
 /// 紐付けたブックが開いていない（E804）ときに、「Excel で開く」ボタンを足すためのブックのフルパス
 /// （仕様書_VBA連携 9章）。null ならボタンを出さない。このボタンは窓を閉じず、ブックを開くだけで、

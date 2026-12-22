@@ -586,7 +586,7 @@ public class ApplyFlowFixesTests : IDisposable
         public int ConfirmCount { get; private set; }
         public int PromptCount { get; private set; }
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmCount++;
             return Task.FromResult(true);

@@ -22,7 +22,7 @@ public class DialogServiceContractTests
     {
         var sut = new NullDialogService();
 
-        var result = await sut.ConfirmAsync("タイトル", "メッセージ");
+        var result = await sut.ConfirmAsync("タイトル", "メッセージ", "実行する");
 
         result.Should().BeFalse();
     }

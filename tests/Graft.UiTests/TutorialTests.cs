@@ -366,7 +366,7 @@ public class TutorialTests : IDisposable
     /// </summary>
     private sealed class AutoConfirmDialogService : IDialogService
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
             => Task.FromResult<bool?>(true);

@@ -509,7 +509,7 @@ public class ProjectPaneOperationsScenarioTests : IDisposable
         /// <summary>直近のConfirmThreeWayAsync呼び出しのyesLabel/noLabel（不具合2の回帰確認用）。</summary>
         public (string YesLabel, string NoLabel)? LastThreeWayLabels { get; private set; }
 
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(ConfirmResult);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(ConfirmResult);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
         {

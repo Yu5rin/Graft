@@ -371,7 +371,7 @@ public sealed class ProjectStore
             {
                 return GraftResult<bool>.Fail(
                     ErrorCode.E402,
-                    "プロジェクトの登録を外す保存を行いましたが、保存後の確認で登録が残っていました。履歴とミラーには何もしていません。",
+                    "プロジェクトの登録を外す保存を行いましたが、保存後の確認で登録が残っていました。履歴と Graft のファイルには何もしていません。",
                     path: _paths.ProjectsFilePath);
             }
 
@@ -466,7 +466,7 @@ public sealed class ProjectStore
         {
             issues.Add(GraftIssue.Of(
                 ErrorCode.E402,
-                $"ミラーフォルダ（{removed.Root}）をごみ箱へ送れませんでした。フォルダは残してあります。",
+                $"Graft のファイルのフォルダ（{removed.Root}）をごみ箱へ送れませんでした。フォルダは残してあります。",
                 path: removed.Root,
                 severity: Severity.Warning));
         }

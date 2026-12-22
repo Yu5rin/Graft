@@ -171,7 +171,7 @@ public sealed partial class MainViewModel
             new[]
             {
                 new VbaChoiceOption("fileOnly", "ファイルだけ適用する"),
-                new VbaChoiceOption("abort", "中止", IsDefault: true),
+                new VbaChoiceOption("abort", "中止", IsDefault: true, IsCancel: true),
             },
             // ブックが開いていない（E804）ときは、ここから Excel で開けるようにする（仕様 9章）。
             OpenWorkbookPathFor(project, issues))).ConfigureAwait(true);
@@ -258,7 +258,7 @@ public sealed partial class MainViewModel
                 {
                     new VbaChoiceOption("pull", "取り込む", IsDefault: true),
                     new VbaChoiceOption("skip", "取り込まずに続ける"),
-                    new VbaChoiceOption("abort", "中止"),
+                    new VbaChoiceOption("abort", "中止", IsCancel: true),
                 })).ConfigureAwait(true);
             if (choice == "abort") return false;
             if (choice == "skip") return true;
@@ -461,7 +461,7 @@ public sealed partial class MainViewModel
                 {
                     new VbaChoiceOption("reanalyze", "取り込んで解析をやり直す", IsDefault: true),
                     new VbaChoiceOption("continue", "このまま続ける"),
-                    new VbaChoiceOption("abort", "中止"),
+                    new VbaChoiceOption("abort", "中止", IsCancel: true),
                 })).ConfigureAwait(true);
             if (choice == "abort") return null;
             if (choice == "reanalyze") toPull.AddRange(check.Value.Pull);

@@ -218,7 +218,7 @@ public sealed class PromptTemplateViewModel : ObservableObject
     {
         if (_selectedTemplate is not { IsBuiltIn: false } entry) return;
         var confirmed = await _dialogService
-            .ConfirmAsync("テンプレートの削除", $"テンプレート「{entry.Name}」を削除します。よろしいですか？")
+            .ConfirmAsync("テンプレートの削除", $"テンプレート「{entry.Name}」を削除します。よろしいですか？", "削除する")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

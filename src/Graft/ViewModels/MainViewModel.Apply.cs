@@ -168,7 +168,7 @@ public sealed partial class MainViewModel
         var confirmed = _settings.ShowPreview
             ? await RequestApplyPreviewAsync(updatedDryRun).ConfigureAwait(true)
             : await _dialogs
-                .ConfirmAsync("適用の確認", $"{updatedDryRun.ApplicableCount}件を適用します。よろしいですか？")
+                .ConfirmAsync("適用の確認", $"{updatedDryRun.ApplicableCount}件を適用します。よろしいですか？", "適用する")
                 .ConfigureAwait(true);
         if (!confirmed) return;
 

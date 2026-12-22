@@ -56,13 +56,13 @@ public sealed partial class MainViewModel
         var result = await VbaSync.PullAsync(current, ct: ct).ConfigureAwait(true);
         if (!result.IsSuccess)
         {
-            Logger?.Warn("vba-pull", "コンテキスト収集の前の Excel からの取り込みに失敗しました。ミラーの現在の内容で続けます。", targetPath: current.Root);
+            Logger?.Warn("vba-pull", "コンテキスト収集の前の Excel からの取り込みに失敗しました。Graft のファイルの現在の内容で続けます。", targetPath: current.Root);
             // 理由は、コードと見出しだけを添える（詳細の長い文は、警告の行に収まらないため。全文はログと、手動の取込で見られる）。
             var firstError = result.Issues.FirstOrDefault(i => i.Severity == Severity.Error);
             var reason = firstError is null ? null : $"{firstError.Code}: {ErrorCatalog.SummaryOf(firstError.Code)}";
             return reason is null
-                ? "Excel の最新を取り込めていません。Graft 側（ミラー）の現在の内容で続けます。"
-                : $"Excel の最新を取り込めていません。Graft 側（ミラー）の現在の内容で続けます（{reason}）";
+                ? "Excel の最新を取り込めていません。Graft のファイルの現在の内容で続けます。"
+                : $"Excel の最新を取り込めていません。Graft のファイルの現在の内容で続けます（{reason}）";
         }
 
         var pulled = result.Value;
@@ -87,7 +87,7 @@ public sealed partial class MainViewModel
             if (adopt.Count > 0)
             {
                 var adopted = await VbaSync.PullAsync(current, adopt, adoptConflicts: adopt, ct: ct).ConfigureAwait(true);
-                if (!adopted.IsSuccess) return "Excel の最新を取り込めていません。Graft 側（ミラー）の現在の内容で続けます。";
+                if (!adopted.IsSuccess) return "Excel の最新を取り込めていません。Graft のファイルの現在の内容で続けます。";
             }
 
             var overwriteAll = decision.PathsWith(VbaConflictChoice.OverwriteExcel);
@@ -95,7 +95,7 @@ public sealed partial class MainViewModel
             if (overwrite.Count > 0)
             {
                 var pushed = await VbaSync.PushAsync(current, overwrite, overwrite, ct).ConfigureAwait(true);
-                if (!pushed.IsSuccess) return "Graft 側の内容を Excel へ反映できませんでした。Graft 側（ミラー）の現在の内容で続けます。";
+                if (!pushed.IsSuccess) return "Graft 側の内容を Excel へ反映できませんでした。Graft のファイルの現在の内容で続けます。";
             }
 
             // リボンの「Graft 側で上書き」は、ブックを閉じて開き直す書き換え（確認ダイアログは省かない）。
@@ -103,7 +103,7 @@ public sealed partial class MainViewModel
             if (ribbonOverwrite.Count > 0
                 && !await OverwriteRibbonConflictsAsync(current, ribbonOverwrite, VbaConflictScene.ContextCollect).ConfigureAwait(true))
             {
-                return "Graft 側のリボンをブックへ反映していません。Graft 側（ミラー）の現在の内容で続けます。";
+                return "Graft 側のリボンをブックへ反映していません。Graft のファイルの現在の内容で続けます。";
             }
 
             // 衝突を解決した（または取り込んだ）ので、保存時の自動反映が付けた「衝突 N」の印を見直す

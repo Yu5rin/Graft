@@ -45,7 +45,8 @@ public static class ExternalLinkConfirmation
 
         var confirmed = await dialogs.ConfirmAsync(
                 dialogTitle,
-                $"既定のブラウザで次のURLを開きます。{Environment.NewLine}{Environment.NewLine}{uri}{Environment.NewLine}{Environment.NewLine}信頼できるリンク先の場合のみ「OK」を押してください。")
+                $"既定のブラウザで次のURLを開きます。{Environment.NewLine}{Environment.NewLine}{uri}{Environment.NewLine}{Environment.NewLine}信頼できるリンク先の場合のみ「開く」を押してください。",
+                "開く")
             .ConfigureAwait(true);
         if (confirmed)
         {

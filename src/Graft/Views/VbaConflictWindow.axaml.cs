@@ -19,10 +19,10 @@ public partial class VbaConflictWindow : Window
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnTunnelKeyDown, RoutingStrategies.Tunnel);
-        // 入力欄が無いウィンドウのため、初期フォーカスは既定のボタンへ。
+        // 入力欄が無いウィンドウのため、初期フォーカスは既定のボタン（やめる側）へ。
         Loaded += (_, _) =>
         {
-            if (_viewModel?.CanAdoptExcel == true) AdoptButton.Focus();
+            if (_viewModel?.CanAbort == true) AbortButton.Focus();
             else if (_viewModel?.CanSkip == true) SkipButton.Focus();
         };
     }

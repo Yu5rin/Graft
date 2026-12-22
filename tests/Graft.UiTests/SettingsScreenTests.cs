@@ -397,7 +397,7 @@ public sealed class SettingsScreenTests : IDisposable
     {
         public List<string> Destructive { get; } = new();
 
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(false);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(false);
 
         public Task<bool> ConfirmDestructiveAsync(string title, string message, string actionLabel)
         {

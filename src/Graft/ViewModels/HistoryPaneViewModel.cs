@@ -702,7 +702,7 @@ public sealed class HistoryPaneViewModel : ObservableObject
         }
 
         var confirmed = skipConfirm || await _dialogs
-            .ConfirmAsync("取り消しの確認", $"{target.RevisionLabel} を取り消して、適用する直前の状態に戻します。よろしいですか？")
+            .ConfirmAsync("取り消しの確認", $"{target.RevisionLabel} を取り消して、適用する直前の状態に戻します。よろしいですか？", "取り消す")
             .ConfigureAwait(true);
         if (!confirmed)
         {
@@ -724,7 +724,7 @@ public sealed class HistoryPaneViewModel : ObservableObject
         {
             State = stateBeforeRestore;
             var force = await _dialogs
-                .ConfirmAsync("適用後の変更を検出", BuildAppliedAfterChangeMessage(target.RevisionLabel, result.Issues, "取り消すと"))
+                .ConfirmAsync("適用後の変更を検出", BuildAppliedAfterChangeMessage(target.RevisionLabel, result.Issues, "取り消すと"), "取り消す")
                 .ConfigureAwait(true);
             if (!force)
             {
@@ -853,7 +853,7 @@ public sealed class HistoryPaneViewModel : ObservableObject
             var force = await _dialogs
                 .ConfirmAsync(
                     "適用後の変更を検出",
-                    BuildAppliedAfterChangeMessage(newestLabel, result.Issues, "「ここまで戻す」を続行すると"))
+                    BuildAppliedAfterChangeMessage(newestLabel, result.Issues, "「ここまで戻す」を続行すると"), "ここまで戻す")
                 .ConfigureAwait(true);
             if (!force)
             {
@@ -1033,7 +1033,7 @@ public sealed class HistoryPaneViewModel : ObservableObject
             $"取り消す履歴（{preview.RevisionsToUndo.Count}件、新しい順）:\n{revisionList}\n\n" +
             $"影響を受けるファイル（{preview.AffectedPaths.Count}件）:\n{fileList}\n\n" +
             "この操作自体も新しい履歴として記録されるため、後から「この適用を取り消す」で取り消せます。よろしいですか？";
-        return _dialogs.ConfirmAsync("ここまで戻す確認", message);
+        return _dialogs.ConfirmAsync("ここまで戻す確認", message, "ここまで戻す");
     }
 
     /// <summary>

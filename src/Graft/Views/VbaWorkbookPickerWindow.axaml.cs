@@ -50,7 +50,7 @@ public partial class VbaWorkbookPickerWindow : Window
 
         // 確定はミラーの作成（Excel からの読み取り）を伴う。失敗したら画面を閉じず、理由をその場に出す。
         var ok = false;
-        await SafeHandler.RunAsync("Excel ブックのミラー作成", async () => ok = await viewModel.ConfirmAsync().ConfigureAwait(true))
+        await SafeHandler.RunAsync("Excel ブックの Graft のファイル作成", async () => ok = await viewModel.ConfirmAsync().ConfigureAwait(true))
             .ConfigureAwait(true);
         if (!ok) return;
 

@@ -48,8 +48,8 @@ public static class VbaSyncPlanner
                 plans.Add(new VbaModulePlan(attempted, e.Kind, e.Component, VbaSyncAction.Unsupported, Issue: GraftIssue.Of(
                     ErrorCode.E810,
                     detail: VbaNameRules.IsWindowsReservedName(e.Component)
-                        ? $"Excel のコンポーネント「{e.Component}」は Windows の予約名のため、ミラーに写せません。"
-                        : $"Excel のコンポーネント「{e.Component}」は、ミラーのファイル名にできない文字を含んでいます。",
+                        ? $"Excel のコンポーネント「{e.Component}」は Windows の予約名のため、Graft のファイルに写せません。"
+                        : $"Excel のコンポーネント「{e.Component}」は、ファイル名にできない文字を含んでいます。",
                     path: attempted,
                     severity: Severity.Warning)));
                 continue;

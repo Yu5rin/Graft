@@ -226,7 +226,7 @@ public class ApplyCommandReentrancyScenarioTests : IDisposable
         /// <summary>「N件を適用します。よろしいですか？」が呼ばれた回数。</summary>
         public int ConfirmCount => Volatile.Read(ref _confirmCount);
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             Interlocked.Increment(ref _confirmCount);
             return Task.FromResult(true);

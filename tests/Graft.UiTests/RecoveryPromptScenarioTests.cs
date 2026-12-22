@@ -168,7 +168,7 @@ public class RecoveryPromptScenarioTests : IDisposable
     private sealed class RecordingDialogService : IDialogService
     {
         public List<(string Title, string Message)> Messages { get; } = new();
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel) => Task.FromResult<bool?>(true);
         public Task<string?> PromptAsync(string title, string message, string? initial = null) => Task.FromResult<string?>(initial ?? "test");
         public Task<string?> PickFolderAsync(string title) => Task.FromResult<string?>(null);

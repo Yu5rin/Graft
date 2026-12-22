@@ -521,7 +521,7 @@ public class VbaP2ScenarioTests : IDisposable
         await ShellHarness.ExecuteAsync(pane.DeleteProjectCommand).ConfigureAwait(true);
 
         h.Dialogs.ThreeWays.Should().HaveCount(2);
-        h.Dialogs.ThreeWays[1].Title.Should().Be("ミラーと同期状態の扱い");
+        h.Dialogs.ThreeWays[1].Title.Should().Be("Graft のファイルと同期状態の扱い");
         pane.Items.Should().NotContain(i => i.Project.Id == project.Id);
         Directory.Exists(project.Root).Should().BeTrue("ミラーは残る");
         File.Exists(h.AppPaths.GetVbaSyncFilePath(project.Id)).Should().BeTrue("同期状態は残る");

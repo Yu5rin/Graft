@@ -118,7 +118,7 @@ public sealed partial class MainViewModel
         Logger?.Info(
             "vba-ribbon",
             snapshot.Status == VbaRibbonReadStatus.Ok
-                ? $"リボン（customUI）を{(snapshot.IsFromMirror ? "ミラーのファイルから" : string.Empty)}読みました（部品 {snapshot.Parts.Count} 件、コールバック {snapshot.Callbacks.Count} 件）。"
+                ? $"リボン（customUI）を{(snapshot.IsFromMirror ? "Graft のファイルから" : string.Empty)}読みました（部品 {snapshot.Parts.Count} 件、コールバック {snapshot.Callbacks.Count} 件）。"
                 : $"リボン（customUI）は読んでいません（{snapshot.Status}）。",
             targetPath: current.Root);
         return snapshot;

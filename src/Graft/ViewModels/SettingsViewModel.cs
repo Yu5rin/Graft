@@ -945,7 +945,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (folder is null) return;
 
         var confirmed = await _dialogService
-            .ConfirmAsync("インポートの確認", "現在の設定を選択したフォルダの内容で上書きします。よろしいですか？")
+            .ConfirmAsync("インポートの確認", "現在の設定を選択したフォルダの内容で上書きします。よろしいですか？", "上書きする")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

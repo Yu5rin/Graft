@@ -431,7 +431,7 @@ public static class VbaRibbonPackageWriter
                 if (!byName.TryGetValue(part.PartName, out var entry)) return $"書いたはずの部品がありません（{part.PartName}）。";
                 var bytes = ReadAll(entry, int.MaxValue);
                 if (bytes is null || !bytes.AsSpan().SequenceEqual(BodyBytes(request.Xml)))
-                    return $"書いた部品の中身が、ミラーの本文と違います（{part.PartName}）。";
+                    return $"書いた部品の中身が、Graft のファイルの本文と違います（{part.PartName}）。";
             }
 
             if (!byName.TryGetValue(ContentTypesPart, out var ct) || ReadAll(ct, VbaRibbonLimits.DefaultMaxRelationshipsBytes) is not { } ctBytes

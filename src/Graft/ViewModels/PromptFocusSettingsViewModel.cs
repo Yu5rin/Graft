@@ -162,7 +162,7 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
     {
         if (_selectedFocus is not { IsBuiltIn: false } entry) return;
         var confirmed = await _dialogService
-            .ConfirmAsync("依頼の観点の削除", $"観点「{entry.Name}」を削除します。よろしいですか？")
+            .ConfirmAsync("依頼の観点の削除", $"観点「{entry.Name}」を削除します。よろしいですか？", "削除する")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

@@ -1,6 +1,12 @@
+using System.Text;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using Graft.Platform;
 
 namespace Graft.Views;
@@ -47,6 +53,17 @@ public partial class ManualWindow : Window
             ManualContentPanel.Children.Add(block.Control);
         }
 
+        BackToTocButton.Click += (_, _) => JumpToAnchor(TocAnchor);
+        FindButton.Click += (_, _) => Finder.Open();
+        Finder.QueryChanged += Search;
+        Finder.StepRequested += Step;
+        Finder.Closed += () =>
+        {
+            ClearSelection();
+            _hits.Clear();
+            CloseButton.Focus();
+        };
+
         AddHandler(KeyDownEvent, OnTunnelKeyDown, RoutingStrategies.Tunnel);
         // 細かいユーザビリティ改善5: 本文は読み取り専用の閲覧欄のため、初期フォーカスは既定ボタンへ。
         Loaded += (_, _) => CloseButton.Focus();
@@ -85,6 +102,126 @@ public partial class ManualWindow : Window
 
     private void OnTunnelKeyDown(object? sender, KeyEventArgs e)
     {
+        if (Finder.HandleKey(e)) return;
         if (e.Key == Key.Escape) Close();
+    }
+
+    /// <summary>目次の見出し（「## 目次」）のアンカー名。</summary>
+    internal const string TocAnchor = "目次";
+
+    private readonly List<(SelectableTextBlock Block, int Start, int Length)> _hits = new();
+    private int _hitIndex;
+
+    private void Search()
+    {
+        ClearSelection();
+        _hits.Clear();
+        _hitIndex = 0;
+        var query = Finder.Query;
+        if (query.Length > 0)
+        {
+            // 本文はすべて SelectableTextBlock で組んである（ManualMarkdownRenderer）。木の順が文書の順になる。
+            foreach (var block in ManualContentPanel.GetVisualDescendants().OfType<SelectableTextBlock>())
+            {
+                var text = LayoutText(block);
+                for (var i = text.IndexOf(query, StringComparison.OrdinalIgnoreCase); i >= 0;
+                     i = text.IndexOf(query, i + query.Length, StringComparison.OrdinalIgnoreCase))
+                {
+                    _hits.Add((block, i, query.Length));
+                }
+            }
+        }
+
+        ShowHit();
+    }
+
+    private void Step(int direction)
+    {
+        if (_hits.Count == 0) return;
+        ClearSelection();
+        _hitIndex = (_hitIndex + direction + _hits.Count) % _hits.Count;
+        ShowHit();
+    }
+
+    private void ShowHit()
+    {
+        Finder.ShowCount(_hits.Count == 0 ? 0 : _hitIndex + 1, _hits.Count);
+        if (_hits.Count == 0) return;
+        var (block, start, length) = _hits[_hitIndex];
+        // 素の選択色は暗い画面でほとんど見えないため、一致はアクセント色を薄く敷いて示す（文字は読める濃さ）。
+        if (this.TryFindResource("Accent", ActualThemeVariant, out var accent) && accent is ISolidColorBrush brush)
+        {
+            block.SelectionBrush = new SolidColorBrush(brush.Color, 0.45);
+        }
+        block.SelectionStart = start;
+        block.SelectionEnd = start + length;
+        // インラインコードは文字の下に自分の地色を塗るため、そのままだと選択の色が隠れる。一致に重なる分だけ、
+        // 一時的に地色を外す（破棄すると元に戻る）。
+        if (block.Inlines is { } inlines) RevealBackground(inlines, start, start + length, 0);
+        // 長い段落やコードブロックでは、ブロックの先頭ではなく一致した行を見せる。上下に少し余白を持たせる。
+        var at = block.TextLayout.HitTestTextPosition(start);
+        block.BringIntoView(new Rect(at.X, at.Y - 48, Math.Max(at.Width, 1), at.Height + 96));
+    }
+
+    private void ClearSelection()
+    {
+        if (_hits.Count == 0) return;
+        var block = _hits[_hitIndex].Block;
+        block.SelectionStart = 0;
+        block.SelectionEnd = 0;
+        block.ClearValue(SelectableTextBlock.SelectionBrushProperty);
+        foreach (var restore in _hiddenBackgrounds) restore.Dispose();
+        _hiddenBackgrounds.Clear();
+    }
+
+    private readonly List<IDisposable> _hiddenBackgrounds = new();
+
+    private int RevealBackground(InlineCollection inlines, int start, int end, int at)
+    {
+        foreach (var inline in inlines)
+        {
+            var from = at;
+            at = inline switch
+            {
+                Run run => at + (run.Text?.Length ?? 0),
+                Span span => RevealBackground(span.Inlines, start, end, at),
+                LineBreak => at + Environment.NewLine.Length,
+                InlineUIContainer => at + 1,
+                _ => at,
+            };
+            if (inline is Run or Span && from < end && at > start && inline.Background is not null
+                && inline.SetValue(TextElement.BackgroundProperty, null, BindingPriority.Animation) is { } restore)
+            {
+                _hiddenBackgrounds.Add(restore);
+            }
+        }
+
+        return at;
+    }
+
+    /// <summary>
+    /// 選択の位置の数え方（組版上の文字位置）に合わせた本文。埋め込みの部品（リンクのボタン）は 1 文字ぶんを
+    /// 占めるため、置き換え文字を入れてずれないようにする。
+    /// </summary>
+    private static string LayoutText(SelectableTextBlock block)
+    {
+        if (block.Inlines is not { Count: > 0 } inlines) return block.Text ?? string.Empty;
+        var sb = new StringBuilder();
+        Append(sb, inlines);
+        return sb.ToString();
+
+        static void Append(StringBuilder sb, InlineCollection inlines)
+        {
+            foreach (var inline in inlines)
+            {
+                switch (inline)
+                {
+                    case Run run: sb.Append(run.Text); break;
+                    case Span span: Append(sb, span.Inlines); break;
+                    case LineBreak: sb.Append(Environment.NewLine); break;
+                    case InlineUIContainer: sb.Append('\uFFFC'); break;
+                }
+            }
+        }
     }
 }

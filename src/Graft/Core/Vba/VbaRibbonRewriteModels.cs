@@ -352,7 +352,7 @@ public static class VbaRibbonRecoveryLogic
         {
             VbaRibbonInterruptedState.Original => $"「{name}」は置き換える前のままです。",
             VbaRibbonInterruptedState.Replaced =>
-                $"「{name}」は{source}の内容に置き換え済みです。リボンの同期の記録は捨てたので、次の「Excel から取込」でミラーのリボンとの食い違いを確かめます。",
+                $"「{name}」は{source}の内容に置き換え済みです。リボンの同期の記録は捨てたので、次の「Excel から取込」で Graft のファイルのリボンとの食い違いを確かめます。",
             VbaRibbonInterruptedState.Missing => $"「{name}」が見つかりません。移動・削除していないか確かめてください。",
             _ => $"「{name}」は、置き換える前とも{source}の内容とも違います（その後、Excel などで保存された見込みです）。",
         };

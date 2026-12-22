@@ -219,7 +219,7 @@ public sealed record VbaRibbonSnapshot(
             // ミラーから読んだ（16.14）。「最後に保存した内容です」は書かない（読んでいるのはブックではなく、Graft のミラーのファイル）。
             // 依頼文の太字の印（**）は行に出さないので外す。
             var files = string.Join("・", Parts.Select(p => VbaRibbonText.OneLine(p.Raw.PartName)));
-            return $"取得: {at}（Graft のミラーのファイル {files} を読みました。{PushedSentence().Replace("**", string.Empty, StringComparison.Ordinal)}）"
+            return $"取得: {at}（Graft のファイル {files} を読みました。{PushedSentence().Replace("**", string.Empty, StringComparison.Ordinal)}）"
                    + (Reason is null ? string.Empty : $"。{Reason}");
         }
 

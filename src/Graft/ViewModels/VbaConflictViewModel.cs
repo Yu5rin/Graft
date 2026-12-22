@@ -108,7 +108,7 @@ public sealed class VbaConflictViewModel : ObservableObject
         VbaConflictScene.BeforeAnalysis => "解析する前に、Excel 側とファイル側の両方が変更されているモジュールがあります。",
         VbaConflictScene.Reanalysis => "解析したあとに、Excel 側とファイル側の両方が変更されているモジュールがあります。",
         VbaConflictScene.ManualPull => "Excel 側とファイル側の両方が変更されているため、取り込めないモジュールがあります。",
-        VbaConflictScene.ContextCollect => "AI に渡すファイルを集める前に、Excel 側とファイル側の両方が変更されているモジュールがあります。中止すると、Graft 側（ミラー）の現在の内容で集めます。",
+        VbaConflictScene.ContextCollect => "AI に渡すファイルを集める前に、Excel 側とファイル側の両方が変更されているモジュールがあります。中止すると、Graft のファイルの現在の内容で集めます。",
         VbaConflictScene.ManualPush => "Excel 側とファイル側の両方が変更されているため、反映できないモジュールがあります。",
         VbaConflictScene.AfterApply => "適用はファイルに済んでいますが、Excel 側も変更されているため、そのまま反映できないモジュールがあります。",
         _ => "取り消し・復元はファイルに済んでいますが、Excel 側も変更されているため、そのまま反映できないモジュールがあります。",
@@ -116,7 +116,7 @@ public sealed class VbaConflictViewModel : ObservableObject
 
     /// <summary>見出しの補足（選択肢の意味と、控えの場所）。</summary>
     public string GuideText => (_request.CanAdoptExcel
-        ? "「Graft 側で上書き」は、Excel 側の本文を控えに残してから Graft の内容で置き換えます。「Excel 側を採用」は、Graft 側のファイルを Excel の内容で置き換えます。"
+        ? "「Graft 側で上書き」は、Excel 側の本文を控えに残してから Graft の内容で置き換えます。「Excel 側を採用」は、Graft のファイルを Excel の内容で置き換えます（置き換える前の Graft のファイルは控えに残りません）。"
         : "「Graft 側で上書き」は、Excel 側の本文を控えに残してから Graft の内容で置き換えます。「反映しない」は、ファイルの変更を残し、Excel には未反映の印を付けます。")
         + ReasonGuide + RibbonGuide;
 
@@ -131,7 +131,7 @@ public sealed class VbaConflictViewModel : ObservableObject
             var parts = new List<string>();
             if (_request.Items.Any(i => i.Reason == VbaConflictReason.ExcelEmpty))
             {
-                parts.Add("Excel 側が空（0 行）のモジュールがあります。「Excel 側を採用」を選ぶと、Graft 側のファイルも空になります。");
+                parts.Add("Excel 側が空（0 行）のモジュールがあります。「Excel 側を採用」を選ぶと、Graft のファイルも空になります（控えは残りません）。");
             }
 
             if (_request.Items.Any(i => i.Reason == VbaConflictReason.NeedsReview))
@@ -149,13 +149,13 @@ public sealed class VbaConflictViewModel : ObservableObject
     /// </summary>
     private string RibbonGuide => _request.HasRibbon
         ? " リボン（CustomUI/）の「Excel 側」は、ブックのファイルに入っているリボンです。「Graft 側で上書き」を選ぶと、確認のあとにブックを" +
-          "保存して閉じ、リボンを書き換えて開き直します（書き換える前のブック全体を控えに残します）。「Excel 側を採用」は、ブックのリボンでミラーのファイルを置き換えます。"
+          "保存して閉じ、リボンを書き換えて開き直します（書き換える前のブック全体を控えに残します）。「Excel 側を採用」は、ブックのリボンで Graft のファイルを置き換えます（置き換える前の内容は控えに残りません）。"
         : string.Empty;
 
     /// <summary>差分の見方。リボンだけの衝突では、左を「ブックのファイル側」と呼ぶ。</summary>
     public string DiffCaptionText => _request.Items.All(i => i.IsRibbon)
-        ? "左: ブックのファイル側（リボン） / 右: Graft 側（ミラー）"
-        : _request.HasRibbon ? "左: Excel 側（リボンはブックのファイル側） / 右: Graft 側（ミラー）" : "左: Excel 側 / 右: Graft 側（ミラー）";
+        ? "左: ブックのファイル側（リボン） / 右: Graft のファイル"
+        : _request.HasRibbon ? "左: Excel 側（リボンはブックのファイル側） / 右: Graft のファイル" : "左: Excel 側 / 右: Graft のファイル";
 
     /// <summary>選択の進み具合（例: 「1 / 3 件を選択済み」）。</summary>
     public string ProgressText => $"{Items.Count(i => i.IsDecided)} / {Items.Count} 件を選択済み";

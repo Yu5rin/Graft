@@ -96,7 +96,7 @@
                     Classes="subtle"
                     BorderThickness="0"
                     local:HelpTip.Standard="Excel ブックから追加"
-                    local:HelpTip.Detailed="いま Excel で開いているブックを選び、その VBA コード（標準モジュール・クラス・シート・フォーム）をプロジェクトとして追加します。ミラーとなるフォルダにテキストとして書き出され、AI の回答を適用すると Excel へ反映できます。Windows 版で Excel がインストールされているときだけ使えます。"
+                    local:HelpTip.Detailed="いま Excel で開いているブックを選び、その VBA コード（標準モジュール・クラス・シート・フォーム）をプロジェクトとして追加します。Graft のファイルを置くフォルダにテキストとして書き出され、AI の回答を適用すると Excel へ反映できます。Windows 版で Excel がインストールされているときだけ使えます。"
                     AutomationProperties.Name="Excel ブックから追加">
                 <local:IconGlyph Data="{DynamicResource IconFileCodeGeometry}" />
             </Button>
@@ -183,7 +183,7 @@
                         <MenuItem Header="Excel 側の控えを見る…"
                                   Command="{Binding ShowRescueCommand}"
                                   IsVisible="{Binding IsSelectedVbaProject}"
-                                  local:HelpTip.Standard="「Excel へ反映」で上書きされる前の Excel 側の本文の控えを、一覧と差分で確認し、Graft のファイル（ミラー）へ戻します。Excel が開いていなくても見られます。"
+                                  local:HelpTip.Standard="「Excel へ反映」で上書きされる前の Excel 側の本文の控えを、一覧と差分で確認し、Graft のファイルへ戻します。Excel が開いていなくても見られます。"
                                   AutomationProperties.Name="Excel 側の控えを見る" />
                         <!-- 仕様書_VBA連携 7.6: プロジェクトごとの設定（VbaLink）。チェック項目は押すと項目自身が表示を反転するので、
                              双方向に束縛して、保存に失敗したときも通知の投げ直しで見かけを実際の値へ戻す。

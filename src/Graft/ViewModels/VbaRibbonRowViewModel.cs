@@ -25,7 +25,7 @@ public sealed class VbaRibbonRowViewModel : ObservableObject
     /// ミラーのリボンのファイルを読んでいるときの注意（仕様書_ブックの情報と依頼の観点 16.14。16.13 の UI の表の「行の出どころの表示」）。
     /// AI がパッチを書く相手と、ここに出る内容が同じであることを伝える。ブックへの反映の状態は、行の 1 行（<see cref="StatusText"/>）に出す。
     /// </summary>
-    public const string MirrorContentNote = "読むのは Graft のミラーのファイル（CustomUI/）です。AI が直すのも、このファイルです。";
+    public const string MirrorContentNote = "読むのは Graft のファイル（CustomUI/）です。AI が直すのも、このファイルです。";
 
     private VbaWorkbookInfoLevel _level = VbaWorkbookInfoLevel.Full;
     private bool _isFromMirror;
@@ -163,7 +163,7 @@ public sealed class VbaRibbonRowViewModel : ObservableObject
                                           or VbaRibbonCallbackStatus.FoundOutsideStandardModule).ToArray();
         var notChecked = checks.Any(c => c.Status == VbaRibbonCallbackStatus.Unchecked);
         CallbackText = notChecked
-            ? $"コールバック {checks.Count} 件（VBA のミラーを読めなかったため、照合できていません）"
+            ? $"コールバック {checks.Count} 件（Graft の VBA のファイルを読めなかったため、照合できていません）"
             : problems.Length == 0
                 ? $"コールバック {checks.Count} 件（すべて VBA にあります）"
                 : $"コールバック {checks.Count} 件（VBA に見つからない・呼べない可能性があるもの {problems.Length} 件）";

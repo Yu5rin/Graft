@@ -209,7 +209,7 @@ public class VbaUnpushedTests : IDisposable
         var request = r.Choices.Should().ContainSingle().Subject;
         request.Title.Should().Be("Excel へ未反映の変更があります");
         request.Message.Should().Contain(r.Project.DisplayName).And.Contain(BookName).And.Contain("リボン・モジュール 1 件");
-        request.Options.Select(o => o.Label).Should().Equal("反映してから閉じる", "このまま閉じる", "キャンセル");
+        request.Options.Select(o => o.Label).Should().Equal("反映してから閉じる", "このまま閉じる", "やめる");
         request.Default.Id.Should().Be("cancel");
         request.Options.Count(o => o.IsDefault).Should().Be(1);
         r.Excel("Module1").Code.Should().NotContain("手で足した行", "キャンセルでは何も反映しない");

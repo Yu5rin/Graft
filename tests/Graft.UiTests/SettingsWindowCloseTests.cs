@@ -203,7 +203,7 @@ public class SettingsWindowCloseTests : IDisposable
     {
         public int ConfirmCallCount { get; private set; }
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmCallCount++;
             return Task.FromResult(true);

@@ -47,13 +47,13 @@ public static class VbaMirrorLayout
             || (segments.Length > 0 && segments[0].Length >= 2 && segments[0][1] == ':')
             || segments.Contains(".."))
         {
-            unsupportedReason = "ミラーの外を指すパスです。";
+            unsupportedReason = "Graft のファイルのフォルダの外を指すパスです。";
             return false;
         }
 
         if (segments.Length < 2)
         {
-            unsupportedReason = "ミラーの直下です（Modules/・Classes/・Forms/・Documents/ の中に置いてください）。";
+            unsupportedReason = "Graft のファイルのフォルダの直下です（Modules/・Classes/・Forms/・Documents/ の中に置いてください）。";
             return false;
         }
 
@@ -93,7 +93,7 @@ public static class VbaMirrorLayout
         if (!VbaNameRules.CanMirror(name))
         {
             unsupportedReason = VbaNameRules.IsWindowsReservedName(name)
-                ? $"「{name}」は Windows の予約名のため、ミラーのファイルにできません。"
+                ? $"「{name}」は Windows の予約名のため、Graft のファイルにできません。"
                 : $"「{name}」はコンポーネント名として使えません。";
             return false;
         }

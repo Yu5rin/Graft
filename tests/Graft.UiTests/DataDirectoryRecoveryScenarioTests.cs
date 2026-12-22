@@ -158,7 +158,7 @@ public class DataDirectoryRecoveryScenarioTests : IDisposable
         public int ConfirmThreeWayCallCount { get; private set; }
         public string? LastMessage { get; private set; }
 
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
         {

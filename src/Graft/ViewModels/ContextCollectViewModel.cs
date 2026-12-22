@@ -508,13 +508,17 @@ public sealed partial class ContextCollectViewModel : ObservableObject, IDisposa
         }
     }
 
+    /// <summary>プレビュータブを開いたときの組み立て（窓から呼ぶ）。中身は <see cref="PreviewCommand"/> と同じ。</summary>
+    internal Task ShowPreviewAsync() => PreviewAsync();
+
     private async Task PreviewAsync()
     {
         var result = await CollectAsync().ConfigureAwait(true);
         if (result is null) return;
-        SetSizeStatus(() => ExceedsWarnThreshold
-            ? $"推定: 約{EstimatedTokens}トークン。{BuildSizeAdvice()}"
-            : $"推定: 約{EstimatedTokens}トークン。");
+
+        // 推定トークン数は、下のボタンの行にいつも出ている。ここで同じ数字をもう一度出さない。大きすぎるかもしれない
+        // ときの助言だけを出す（小さいときは、直前の操作の結果の文を消さない）。
+        if (ExceedsWarnThreshold) SetSizeStatus(BuildSizeAdvice);
     }
 
     /// <summary>

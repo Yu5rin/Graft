@@ -309,7 +309,7 @@ public class HistoryRestoreThroughScenarioTests : IDisposable
         public List<(string Title, string Message)> ConfirmMessages { get; } = new();
         public List<(string Title, string Message)> Notices { get; } = new();
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmMessages.Add((title, message));
             return Task.FromResult(true);

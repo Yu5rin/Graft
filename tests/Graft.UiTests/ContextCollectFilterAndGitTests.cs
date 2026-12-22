@@ -897,7 +897,7 @@ public class ContextCollectFilterAndGitTests : IDisposable
         public int ConfirmCount { get; private set; }
         public string LastConfirmMessage { get; private set; } = string.Empty;
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmCount++;
             LastConfirmMessage = message;

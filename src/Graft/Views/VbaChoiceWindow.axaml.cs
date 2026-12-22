@@ -50,12 +50,13 @@ public partial class VbaChoiceWindow : Window
         }
 
         Button? defaultButton = null;
-        foreach (var option in request.Options)
+        // 並びは「実行（動詞）→やめる」。やめる側は、呼び出し側が渡した順にかかわらず右端へ寄せる（OrderBy は安定ソート）。
+        foreach (var option in request.Options.OrderBy(o => o.IsCancel))
         {
             var button = new Button { Content = option.Label, MinWidth = 88 };
             if (option.IsDefault)
             {
-                button.Classes.Add("primary");
+                if (!option.IsCancel) button.Classes.Add("primary");
                 button.IsDefault = true;
                 defaultButton = button;
             }

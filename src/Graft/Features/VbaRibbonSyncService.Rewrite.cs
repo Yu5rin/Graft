@@ -152,7 +152,7 @@ public sealed partial class VbaRibbonSyncService
         if (!IsActive)
         {
             return GraftResult<VbaRibbonRewritePreparation>.Fail(GraftIssue.Of(
-                ErrorCode.E810, "リボン（customUI）の同期が設定でオフのため、ブックへ反映しません（設定「リボンをミラーのファイルとして扱う」）。",
+                ErrorCode.E810, "リボン（customUI）の同期が設定でオフのため、ブックへ反映しません（設定「リボンを Graft のファイルとして扱う」）。",
                 path: VbaRibbonMirrorLayout.FolderName + "/"));
         }
 
@@ -1076,7 +1076,7 @@ public sealed partial class VbaRibbonSyncService
             var part = read.Parts.FirstOrDefault(p => VbaRibbonMirrorLayout.FormatOf(p) == target.Format && p.IsReadable);
             var expected = target.Xml.Length > 0 && target.Xml[0] == '﻿' ? target.Xml[1..] : target.Xml;
             if (part?.Xml is null) return $"書き換えたブックに {VbaRibbonMirrorLayout.FileName(target.Format)} の部品が見つかりません";
-            if (!string.Equals(part.Xml, expected, StringComparison.Ordinal)) return $"{target.MirrorPath} の本文がミラーと違います";
+            if (!string.Equals(part.Xml, expected, StringComparison.Ordinal)) return $"{target.MirrorPath} の本文が Graft のファイルと違います";
         }
 
         return null;
