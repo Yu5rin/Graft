@@ -37,4 +37,27 @@ public class HeadlessSessionContextTests
 
         (await next.WaitAsync(TimeSpan.FromSeconds(30))).Should().BeTrue();
     }
+
+    [Fact(DisplayName = "片づけ中に部品が見つからない例外が続いても、次のテストは失敗しない")]
+    public async Task 部品が無い例外は次へ持ち越さない()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(HeadlessSessionContextTests).Assembly);
+
+        // 片づけでは部品が外れているため、残っていた描画がこの形の例外を出す。2件残すと、
+        // 1件目で片づけが打ち切られ、2件目が次のテストの開始時に実行される。
+        await session.Dispatch(
+            () =>
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    Dispatcher.UIThread.Post(
+                        () => throw new InvalidOperationException("Unable to locate 'X'."), DispatcherPriority.Render);
+                }
+            },
+            CancellationToken.None);
+
+        var next = session.Dispatch(() => true, CancellationToken.None);
+
+        (await next.WaitAsync(TimeSpan.FromSeconds(30))).Should().BeTrue();
+    }
 }
