@@ -247,6 +247,8 @@ public sealed class WorkbookRibbonFlowTests : IDisposable
         r.Conflicts.Should().ContainSingle().Which.Items.Should().ContainSingle(i => i.IsRibbon);
         r.Mirror(Ribbon14).Should().Be(bookXml);
         shown.Should().BeEmpty();
+        var copies = Directory.GetFiles(Path.Combine(r.H.AppPaths.GetVbaRescueDirectory(r.Project.Id), "ribbon"));
+        File.ReadAllText(copies.Should().ContainSingle().Subject).Should().Be(XmlB, "置き換えた Graft 側のリボンは控えに残る");
     }
 
     [AvaloniaFact(DisplayName = "リボンの衝突で「Graft 側で上書き」: 確認ダイアログを省かず、ブックのリボンをミラーの内容に書き換える")]

@@ -269,7 +269,7 @@
                         <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                             <StackPanel Classes="settingText">
                                 <TextBlock Text="控えの世代数（1〜200）" Classes="settingLabel" />
-                                <TextBlock Text="1 つのモジュールについて残す、反映前の自動控えと戻す前の Graft のファイルの控えの数です。" Classes="settingHint" />
+                                <TextBlock Text="1 つのモジュールについて残す、反映前の自動控えと Graft のファイルの控えの数です。" Classes="settingHint" />
                             </StackPanel>
                             <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaRescueMaxGenerationsText, UpdateSourceTrigger=LostFocus}"
                                      IsEnabled="{Binding VbaEnabled}"

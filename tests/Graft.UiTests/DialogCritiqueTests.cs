@@ -76,7 +76,7 @@ public class DialogCritiqueTests : IDisposable
         adopt.Classes.Should().NotContain("primary");
         buttons.Where(b => b.IsDefault && b.IsVisible).Should().ContainSingle()
             .Which.Name.Should().Be(vm.CanAbort ? "AbortButton" : "SkipButton");
-        vm.GuideText.Should().Contain("控えに残りません");
+        vm.GuideText.Should().Contain("控えに残してから Excel の内容で置き換えます");
     }
 
     [AvaloniaFact(DisplayName = "ファイルを選ぶ窓: 印の凡例があり、同じ名前の「プレビュー」ボタンは無く、タブを開くと組み立てる")]

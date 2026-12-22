@@ -441,7 +441,7 @@ public sealed class VbaRescueViewModel : ObservableObject
         var choice = await ChooseOptionAsync(new VbaChoiceRequest(
             "Graft のファイルへ戻しますか",
             $"「{item.Module}」を、{row.TimeText} の控え（{item.KindLabel}）の内容に戻します。" + Environment.NewLine + Environment.NewLine +
-            "Graft のファイルが控えの内容に置き換わります。いまの Graft のファイルの内容は「戻す前の Graft のファイル」として控えに残ります。" +
+            "Graft のファイルが控えの内容に置き換わります。いまの Graft のファイルの内容は「置き換え前の Graft のファイル」として控えに残ります。" +
             "Excel にはまだ書かず、履歴にも記録されません。",
             new[]
             {

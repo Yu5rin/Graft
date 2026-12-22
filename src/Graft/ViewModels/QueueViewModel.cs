@@ -227,7 +227,7 @@ public sealed class QueueViewModel : ObservableObject
     private async Task ClearAsync()
     {
         var confirmed = await _dialogs
-            .ConfirmAsync("キューを空にする", "パッチキューの内容をすべて削除します。よろしいですか？", "すべて削除")
+            .ConfirmDestructiveAsync("キューを空にする", "パッチキューの内容をすべて削除します。よろしいですか？", "すべて削除")
             .ConfigureAwait(true);
         if (!confirmed) return;
 
