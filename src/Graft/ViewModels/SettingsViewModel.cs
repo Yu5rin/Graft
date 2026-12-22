@@ -399,7 +399,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>「AIへの依頼文をコピー」のOS全体のホットキー。空ならOS全体には登録しない。</summary>
     public string PromptHotkey { get => _promptHotkey; set => SetEditableProperty(ref _promptHotkey, value ?? string.Empty); }
     public string SelectedLogLevel { get => _selectedLogLevel; set => SetEditableProperty(ref _selectedLogLevel, value); }
-    public bool ClipboardWatchEnabled { get => _clipboardWatchEnabled; set => SetEditableProperty(ref _clipboardWatchEnabled, value); }
+    public bool ClipboardWatchEnabled
+    {
+        get => _clipboardWatchEnabled;
+        set { if (SetEditableProperty(ref _clipboardWatchEnabled, value)) OnPropertyChanged(nameof(IsClipboardDetailEnabled)); }
+    }
+
+    /// <summary>
+    /// 監視の下の3項目（知らせ方・自動解析・前面表示）を操作できるか。監視がオフの間はどれも使われないので
+    /// 無効にする（値は変えないので、オンに戻せば選んでいた状態のまま効く）。
+    /// </summary>
+    public bool IsClipboardDetailEnabled => IsClipboardWatchSupported && _clipboardWatchEnabled;
     public string SelectedClipboardAction { get => _selectedClipboardAction; set => SetEditableProperty(ref _selectedClipboardAction, value); }
     public bool ClipboardAutoParse { get => _clipboardAutoParse; set => SetEditableProperty(ref _clipboardAutoParse, value); }
     public bool ClipboardActivateOnDetect { get => _clipboardActivateOnDetect; set => SetEditableProperty(ref _clipboardActivateOnDetect, value); }
@@ -826,8 +836,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             foreach (var issue in validated.Issues)
             {
-                ValidationIssues.Add(issue);
+                ValidationIssues.Add(ToScreenUnits(issue));
             }
+            UpdateVbaDetailIssue(validated.Issues);
             StatusMessage = "入力値に誤りがあるため、保存していません。";
             return;
         }
@@ -945,17 +956,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 「既定に戻す」の実処理。破壊的操作なので必ず確認し、確認文言には対象が設定
+    /// 「すべての設定を既定に戻す」の実処理。破壊的操作なので必ず確認し、確認文言には対象が設定
     /// （settings.json）のみでプロジェクト定義・適用後フック・プロンプトテンプレート・
     /// リビジョン履歴には触れないことを明示する。
     /// </summary>
     private async Task ResetToDefaultsAsync()
     {
-        var confirmed = await _dialogService.ConfirmAsync(
-            "既定値に戻す",
-            "すべての設定を既定値に戻します。よろしいですか？" +
-            "\n対象は設定（テーマ・マッチング・安全機構などsettings.jsonの内容）のみです。" +
-            "プロジェクト定義・適用後に実行するコマンド・依頼文テンプレート・履歴は変更されません。")
+        // 全タブの値が戻る操作なので、確認の既定のボタン（Enter）はキャンセルにする。
+        var confirmed = await _dialogService.ConfirmDestructiveAsync(
+            "すべての設定を既定に戻す",
+            "表示中のタブだけでなく、すべてのタブの設定を既定値に戻します。よろしいですか？" +
+            "\n対象は設定（テーマ・エディタ・適用の制限・VBA 連携など、settings.json の内容）のみです。" +
+            "プロジェクトの登録・適用後に実行するコマンド・依頼文のテンプレート・依頼の観点・履歴は変更されません。",
+            "すべて既定に戻す")
             .ConfigureAwait(true);
         if (!confirmed) return;
 
@@ -983,6 +996,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             ValidationIssues.Add(issue);
         }
+        UpdateVbaDetailIssue(result.Issues);
         await Templates.UpdateSettingsAsync(_settings).ConfigureAwait(true);
     }
 

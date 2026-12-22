@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Graft.Infra;
@@ -25,11 +26,15 @@ public partial class SettingsWindow : Window
     // trueの間はClosingハンドラを素通りさせる（確定済み、または確定後の再Close呼び出し）。
     private bool _closeApproved;
 
+    // 左の一覧の検索。テンプレートが適用されるまでは無い。
+    private TextBox? _searchBox;
+
     /// <summary>headlessテスト・デザイナ用の引数なしコンストラクタ。</summary>
     public SettingsWindow()
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnTunnelKeyDown, RoutingStrategies.Tunnel);
+        CategoryTabControl.TemplateApplied += OnTabListTemplateApplied;
         Closing += OnClosing;
         // 細かいユーザビリティ改善5: 開いた直後の初期フォーカスを最初のカテゴリタブへ当てる
         // （即時反映方式のため単一の既定ボタンが無く、入力欄も一意に決まらないため。
@@ -77,7 +82,34 @@ public partial class SettingsWindow : Window
 
     private void OnTunnelKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) _ = CloseAsync();
+        if (e.Key != Key.Escape) return;
+
+        // 検索中の Esc は、まず検索を消す。空なら従来どおり画面を閉じる。
+        if (!string.IsNullOrEmpty(_searchBox?.Text))
+        {
+            _searchBox.Text = string.Empty;
+            e.Handled = true;
+            return;
+        }
+        _ = CloseAsync();
+    }
+
+    private void OnTabListTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+    {
+        var search = e.NameScope.Find<TextBox>("PART_Search");
+        var noMatch = e.NameScope.Find<TextBlock>("PART_NoMatch");
+        var content = e.NameScope.Find<Border>("PART_ContentFrame");
+        var headings = e.NameScope.Find<Canvas>("PART_Headings");
+        if (search is null || noMatch is null || content is null || headings is null) return;
+
+        _searchBox = search;
+        var list = new SettingsTabList(CategoryTabControl, headings);
+        search.TextChanged += (_, _) =>
+        {
+            var found = list.Filter(search.Text);
+            noMatch.IsVisible = !found;
+            content.IsVisible = found;
+        };
     }
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)

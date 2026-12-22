@@ -16,6 +16,11 @@
         「無いのか、使えないのか」を利用者が迷わないようにするため。
         書式は他のタブと同じ（SettingsPanelStyles.axaml）。ScrollViewer 自身に Padding を持たせず、
         内側の StackPanel の Margin に置くのも他のタブと同じ理由（末尾の見切れの回避）。
+
+        【「詳しい調整」】 以前は待ち時間・行数・文字数・控えの数や容量まで縦に並べ、約2.7画面分あった。
+        普段使うのはオン・オフの切り替えなので、数値の欄は折りたたみ（既定は閉じる）にまとめ、切り替えと
+        説明は外に残す。欄に検証エラーがあるときはコードビハインドが開く（閉じたままだと直す場所が分からない）。
+        待ち時間の3欄は画面では秒で見せる（settings.json はミリ秒のまま。SettingsViewModel.Vba.cs 参照）。
     -->
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="16,8,16,16">
@@ -53,141 +58,21 @@
                           views:HelpTip.Detailed="オンにすると、貼り付けた回答の対象になっているモジュールに限って、Excel 側だけが変わっていれば自動で取り込んでから解析します（AI が最新でない本文を前提にしている可能性があるため）。オフにすると、同じ内容を「取り込む／取り込まずに続ける／中止」の確認で行います。Excel 側とファイル側の両方が変わっている衝突は、どちらの設定でも衝突ダイアログで選びます。" />
                 <TextBlock Text="オフにすると、取り込むかどうかをその都度確認します。" Classes="settingHint indented" />
 
-                <TextBlock Text="Excel の応答待ち" Classes="sectionHeading" />
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="再試行の上限（ミリ秒、1000〜30000）" Classes="settingLabel" />
-                        <TextBlock Text="Excel がセル編集中やダイアログ表示中で断ってきたときに、再試行を続ける時間です。超えると「Excel が応答しません」になります。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaComTimeoutMsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="Excel の再試行の上限（ミリ秒）"
-                             views:HelpTip.Minimal="{Binding VbaComTimeoutMsText, StringFormat='再試行の上限（ミリ秒）: {0}'}"
-                             views:HelpTip.Standard="Excel が呼び出しを断ったときに再試行する時間の上限です。既定は5000ミリ秒（5秒）です。"
-                             views:HelpTip.Detailed="セルを編集している最中やダイアログが開いている間、Excel は外からの呼び出しを断ります。Graft は200ミリ秒おきに再試行し、この時間を過ぎても通らなければ、Excel が応答しないものとして中止します。既定は5000ミリ秒です。範囲は1000〜30000です。" />
-                </Grid>
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="呼び出し全体の時間切れ（ミリ秒、5000〜120000）" Classes="settingLabel" />
-                        <TextBlock Text="マクロの実行中などで Excel が戻ってこないときに、待つのをやめる時間です。再試行の上限以上にしてください。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaCallTimeoutMsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="Excel の呼び出し全体の時間切れ（ミリ秒）"
-                             views:HelpTip.Minimal="{Binding VbaCallTimeoutMsText, StringFormat='呼び出し全体の時間切れ（ミリ秒）: {0}'}"
-                             views:HelpTip.Standard="Excel への1回の呼び出しが戻らないときに、待つのをやめる時間です。既定は30000ミリ秒（30秒）です。"
-                             views:HelpTip.Detailed="マクロの実行中・中断中・VBE のダイアログ表示中などは、Excel が断りもせず戻ってこないことがあります。この時間を過ぎたら待つのをやめて「Excel が応答しません」とし、Graft 自身は固まらずに操作を続けられるようにします。既定は30000ミリ秒です。範囲は5000〜120000で、再試行の上限以上にする必要があります（下回ると既定値に戻ります）。" />
-                </Grid>
-
                 <TextBlock Text="ブックの情報" Classes="sectionHeading" />
-                <CheckBox Classes="settingRow hinted" Content="AI に渡すとき、ブックの情報（シート・テーブル・名前・参照設定・選んだシートの値）も取る"
+                <CheckBox Classes="settingRow hinted"
                           IsChecked="{Binding VbaCollectWorkbookInfo}"
                           IsEnabled="{Binding VbaEnabled}"
                           AutomationProperties.Name="ブックの情報を取る"
                           views:HelpTip.Standard="「ファイルを選ぶ」画面を開くとき・依頼文をコピーするときに、Excel からブックの構造（シート名・テーブル・名前付き範囲・参照設定）と、シートごとに選んだ値を読んで、AI に渡す内容へ加えます。既定はオンです。"
-                          views:HelpTip.Detailed="AI は、どんなシートや表があるブックかを知らないと、存在しないシート名や列を前提にした VBA を書いてしまいます。オンにすると、依頼文の作成のたびに Excel からブックの構造を読み、「# ブックの情報」として渡します（読み取りだけで、ブックは変更しません）。どこまで渡すかは、「ファイルを選ぶ」画面の「ブックの情報」の行で、プロジェクトごとに「内容も出す／構成だけ／出さない」から選べます。シートの値（見出し＋N 行・全部・範囲を指定）は、この設定とは別に、その行の下のシートごとの見せ方で明示的に選んだシートだけが渡ります（既定は全シート「構成だけ」で、値は渡りません）。オフにすると、Excel には一切問い合わせません。" />
+                          views:HelpTip.Detailed="AI は、どんなシートや表があるブックかを知らないと、存在しないシート名や列を前提にした VBA を書いてしまいます。オンにすると、依頼文の作成のたびに Excel からブックの構造を読み、「# ブックの情報」として渡します（読み取りだけで、ブックは変更しません）。どこまで渡すかは、「ファイルを選ぶ」画面の「ブックの情報」の行で、プロジェクトごとに「内容も出す／構成だけ／出さない」から選べます。シートの値（見出し＋N 行・全部・範囲を指定）は、この設定とは別に、その行の下のシートごとの見せ方で明示的に選んだシートだけが渡ります（既定は全シート「構成だけ」で、値は渡りません）。オフにすると、Excel には一切問い合わせません。">
+                    <!-- 長い項目名は折り返す（折り返さないと、最小の幅 800px で末尾が切れる）。 -->
+                    <TextBlock Text="AI に渡すとき、ブックの情報（シート・テーブル・名前・参照設定・選んだシートの値）も取る" TextWrapping="Wrap" />
+                </CheckBox>
                 <TextBlock Text="Excel に繋がらないときも、依頼文の作成は止まりません（警告を出して続けます）。取得した内容はメモリにだけ置き、ファイルには保存しません。" Classes="settingHint indented" />
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="「見出し＋N 行」の N の既定（1〜20）" Classes="settingLabel" />
-                        <TextBlock Text="シートの見せ方で「見出し＋N 行」を選んだときの、最初の行数です（シートごとに変えられます）。以前の「値の見本」をオンにしていたプロジェクトは、全シートこの行数の「見出し＋N 行」として引き継ぎます。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoSampleRowsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="見出し＋N 行の N の既定"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookInfoSampleRowsText, StringFormat='見出し＋N 行の N の既定: {0}'}"
-                             views:HelpTip.Standard="シートの見せ方で「見出し＋N 行」を選んだときの N の最初の値です。既定は5行です。"
-                             views:HelpTip.Detailed="「ブックの情報」の下で、シートの見せ方を「見出し＋N 行」にしたときの N の最初の値です（その後はシートごとに 0〜100 で変えられます）。以前の「値の見本」をオンにしていたプロジェクトは、全シートこの行数の「見出し＋N 行」として引き継ぎます。既定は5行、範囲は1〜20です（範囲外は既定値に戻ります）。" />
-                </Grid>
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="見出し＋N 行の最大列数（5〜100）" Classes="settingLabel" />
-                        <TextBlock Text="右側の列は、この数で切ります（切った列数は「…（他 N 列）」と伝えます）。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoMaxColumnsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="見出し＋N 行の最大列数"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookInfoMaxColumnsText, StringFormat='最大列数: {0}'}"
-                             views:HelpTip.Standard="シートの見せ方「見出し＋N 行」で、左から何列まで読むかです。既定は30列です。"
-                             views:HelpTip.Detailed="横に非常に長い表で、依頼文が大きくなりすぎないようにする上限です。超えた右側は読まず、「…（他 N 列）」と伝えます。既定は30列、範囲は5〜100です（範囲外は既定値に戻ります）。" />
-                </Grid>
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="1 セルの最大文字数（10〜500）" Classes="settingLabel" />
-                        <TextBlock Text="渡す値のセルの文字が長いとき、この数で「…」をつけて切ります。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoMaxCellCharsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="1セルの最大文字数"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookInfoMaxCellCharsText, StringFormat='1セルの最大文字数: {0}'}"
-                             views:HelpTip.Standard="渡す値の1セルの文字数の上限です。既定は60文字です。"
-                             views:HelpTip.Detailed="長い文章が入ったセルで依頼文が膨らまないようにする上限です。超えた分は「…」をつけて切ります（改行は空白1つにまとめます）。既定は60文字、範囲は10〜500です（範囲外は既定値に戻ります）。" />
-                </Grid>
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="ブックの情報の最大文字数（2000〜100000）" Classes="settingLabel" />
-                        <TextBlock Text="超えたら、シートの値・参照設定の順に省いて収めます。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoMaxCharsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="ブックの情報の最大文字数"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookInfoMaxCharsText, StringFormat='ブックの情報の最大文字数: {0}'}"
-                             views:HelpTip.Standard="依頼文に入れるブックの情報全体の文字数の上限です。既定は20000文字です。"
-                             views:HelpTip.Detailed="シートや名前が多いブックで、依頼文が大きくなりすぎないようにする上限です。超えるときは、シートの値（末尾のシートから。入る行数までは残します）、参照設定、名前付き範囲、テーブルの列名、テーブル、シートの順に（構成ほど後まで残して）省き、末尾に「（長いため一部を省略しました）」と添えます。既定は20000文字、範囲は2000〜100000です（範囲外は既定値に戻ります）。" />
-                </Grid>
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="「全部」「範囲を指定」の最大行数（10〜5000）" Classes="settingLabel" />
-                        <TextBlock Text="シートの見せ方が「全部」「範囲を指定」のとき、1 シートから読む行数の上限です。超えた分は切り、依頼文にその旨を書きます。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoAllMaxRowsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="全部・範囲を指定の最大行数"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookInfoAllMaxRowsText, StringFormat='全部・範囲を指定の最大行数: {0}'}"
-                             views:HelpTip.Standard="見せ方「全部」「範囲を指定」で 1 シートから読む行数の上限です。既定は500行です。"
-                             views:HelpTip.Detailed="上限を超えるシートは、先頭からこの行数だけを読み、「何行・何列のうち何行・何列を出したか」と、続きを読むには「範囲を指定」を使うことを依頼文に書きます。ブックの情報全体の最大文字数（上の設定）も別に効きます。既定は500行、範囲は10〜5000です（範囲外は既定値に戻ります）。" />
-                </Grid>
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="「全部」「範囲を指定」の最大列数（5〜200）" Classes="settingLabel" />
-                        <TextBlock Text="同じく、1 シートから読む列数の上限です。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoAllMaxColumnsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="全部・範囲を指定の最大列数"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookInfoAllMaxColumnsText, StringFormat='全部・範囲を指定の最大列数: {0}'}"
-                             views:HelpTip.Standard="見せ方「全部」「範囲を指定」で 1 シートから読む列数の上限です。既定は50列です。"
-                             views:HelpTip.Detailed="横に長い表で、依頼文が大きくなりすぎないようにする上限です。超えた右側は読まず、切ったことを依頼文に書きます。既定は50列、範囲は5〜200です（範囲外は既定値に戻ります）。" />
-                </Grid>
 
                 <TextBlock Text="リボン（customUI）" Classes="sectionHeading" />
                 <TextBlock Text="保存済みのブックの customUI（リボンの XML）を、読み取り専用で読んで AI に渡します。読むのは最後に保存した内容で、Excel で編集中の未保存の変更は入りません。上の「ブックの情報を取る」をオフにしたときは、リボンも読みません。どこまで渡すかは、「ファイルを選ぶ」画面の「リボン（customUI）」の行で、プロジェクトごとに選べます。"
-                           Classes="settingHint indented" TextWrapping="Wrap" />
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="リボンの XML の最大文字数（2000〜200000）" Classes="settingLabel" />
-                        <TextBlock Text="「内容も出す」で載せる XML の全文の上限です。超えたら行の切れ目で切って、全体の文字数を添えます。構成とコールバックの一覧は、この上限とは別に出します。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaRibbonMaxCharsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="リボンの XML の最大文字数"
-                             views:HelpTip.Minimal="{Binding VbaRibbonMaxCharsText, StringFormat='リボンの XML の最大文字数: {0}'}"
-                             views:HelpTip.Standard="リボン（customUI）の XML の全文を依頼文に載せる文字数の上限です。既定は30000文字です。"
-                             views:HelpTip.Detailed="リボンの XML は大きなものだと数万文字になります。この上限を超えるときは、行の切れ目で切って、切ったことと全体の文字数を依頼文に書きます。タブ・グループ・コントロールの構成と、コールバックの一覧（VBA との照合つき）は、この上限とは別に常に出します。既定は30000文字、範囲は2000〜200000です（範囲外は既定値に戻ります）。" />
-                </Grid>
-
-                <!-- 仕様書_ブックの情報と依頼の観点 16.13: リボンの書き換え（機能 F）の設定。段階 F3 で「リボンをブックへ反映…」が使えるように
-                     なったので、使う 3 項目の欄を足した。段階 F4 で、開いているブックを閉じて開き直す（保存・開き直しの時間切れ）欄を足した。 -->
-                <TextBlock Text="リボン（customUI）の書き換え" Classes="sectionHeading" />
+                           Classes="settingHint underHeading" TextWrapping="Wrap" />
                 <CheckBox Classes="settingRow hinted" Content="リボンを Graft のファイル（CustomUI/）として扱う"
                           IsChecked="{Binding VbaRibbonEditEnabled}"
                           IsEnabled="{Binding VbaEnabled}"
@@ -196,80 +81,219 @@
                           views:HelpTip.Detailed="オンにすると、「Excel から取込」などでブックのリボンの XML をミラーの CustomUI/ へ取り込み、AI が直せるようにします。直したものは、プロジェクトの右クリック「リボンをブックへ反映…」で、確認のうえブックのファイルへ書き戻します（ブックは Excel で閉じておきます）。オフにすると、リボンは読み取りだけになり、CustomUI/ を作らず、あっても同期しません。" />
                 <TextBlock Text="ブックへ書き戻す前に、ブック全体の控えを残します。控えには、シートの値も含まれます（データ保存先が同期フォルダにあるときは、控えも同期されます）。"
                            Classes="settingHint indented" TextWrapping="Wrap" />
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="ブックの控えの世代数（1〜50）" Classes="settingLabel" />
-                        <TextBlock Text="リボンを書き換える前に残す、ブック全体の控えの数です（プロジェクトごと）。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookBackupMaxGenerationsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="ブックの控えの世代数"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookBackupMaxGenerationsText, StringFormat='ブックの控えの世代数: {0}'}"
-                             views:HelpTip.Standard="リボンを書き換える前に残す、ブック全体の控えの数です。既定は5世代です。"
-                             views:HelpTip.Detailed="リボンの書き換えが成功するたびに、数を超えた古い控えから消します。最新の 1 件は、容量の上限を超えていても消しません。書き換える前には消しません（新しい控えが無事に書けるまで、古い控えを減らさない）。既定は5、範囲は1〜50です（範囲外は既定値に戻ります）。" />
-                </Grid>
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="ブックの控え全体の容量（MB。50〜20000）" Classes="settingLabel" />
-                        <TextBlock Text="超えたら、古い控えから消します（最新の 1 件は残します）。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookBackupMaxTotalMBText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="ブックの控え全体の容量"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookBackupMaxTotalMBText, StringFormat='ブックの控え全体の容量: {0} MB'}"
-                             views:HelpTip.Standard="1 つのプロジェクトのブックの控え全体の容量の上限です。既定は500MBです。"
-                             views:HelpTip.Detailed="ブックの控えは 1 件が数十 MB になることがあるので、Excel 側の控え（モジュールの本文）とは別のフォルダ・別の上限で数えます。既定は500、範囲は50〜20000です（範囲外は既定値に戻ります）。" />
-                </Grid>
-
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="ブックの保存・開き直しの時間切れ（ミリ秒。30000〜600000）" Classes="settingLabel" />
-                        <TextBlock Text="Excel で開いているブックを保存して閉じる・開き直す処理を待つ上限です。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookSaveOpenTimeoutMsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="ブックの保存・開き直しの時間切れ"
-                             views:HelpTip.Minimal="{Binding VbaWorkbookSaveOpenTimeoutMsText, StringFormat='ブックの保存・開き直しの時間切れ（ミリ秒）: {0}'}"
-                             views:HelpTip.Standard="Excel で開いているブックのリボンを書き換えるとき、保存して閉じる処理と開き直す処理を待つ上限です。既定は120000（120秒）です。"
-                             views:HelpTip.Detailed="大きなブックの保存・開き直しは、ほかの呼び出しの上限（呼び出し全体の時間切れ。既定30秒）を超えることがあるため、この 2 つだけ別の上限にしています。過ぎたときは Excel に保存の確認・互換性の警告・ブックのマクロのフォームなどのダイアログが出ていないかを確かめてください。時間切れのあとでも Excel 側で遅れて完了することがあるので、Graft は状態を取り直して案内します。既定は120000、範囲は30000〜600000です（範囲外は既定値に戻ります）。" />
-                </Grid>
 
                 <TextBlock Text="Excel 側の控え" Classes="sectionHeading" />
                 <TextBlock Text="「Excel へ反映」で Excel 側が上書きされる直前の本文を、毎回控えとして残します。プロジェクトの右クリック「Excel 側の控えを見る…」で、一覧・差分の確認と、ミラーへの取り込み（戻す）ができます。控えは履歴には記録されません。"
-                           Classes="settingHint indented" TextWrapping="Wrap" />
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="控えの世代数（1〜200）" Classes="settingLabel" />
-                        <TextBlock Text="1 つのモジュールについて残す、反映前の自動控えと戻す前のミラーの控えの数です。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaRescueMaxGenerationsText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="控えの世代数"
-                             views:HelpTip.Minimal="{Binding VbaRescueMaxGenerationsText, StringFormat='控えの世代数: {0}'}"
-                             views:HelpTip.Standard="1 つのモジュールについて残す自動控えの数です。既定は20世代です。"
-                             views:HelpTip.Detailed="反映のたびに、上書きされる前の Excel 側の本文を残します（前回と同じ内容なら増やしません）。この数を超えた古いものから自動で消します。衝突で「Graft 側で上書き」を選んだ直前などの控えは、利用者の VBE での編集を救う最後の控えなので、自動では消しません。既定は20、範囲は1〜200です（範囲外は既定値に戻ります）。" />
-                </Grid>
-                <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
-                    <StackPanel Classes="settingText">
-                        <TextBlock Text="控え全体の容量（MB。5〜1000）" Classes="settingLabel" />
-                        <TextBlock Text="超えたら、自動控えを古い順に消します。" Classes="settingHint" />
-                    </StackPanel>
-                    <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaRescueMaxTotalMBText, UpdateSourceTrigger=LostFocus}"
-                             IsEnabled="{Binding VbaEnabled}"
-                             views:TextBoxCommitBehavior.CommitOnEnter="True"
-                             AutomationProperties.Name="控え全体の容量"
-                             views:HelpTip.Minimal="{Binding VbaRescueMaxTotalMBText, StringFormat='控え全体の容量: {0} MB'}"
-                             views:HelpTip.Standard="1 つのプロジェクトの控え全体の容量の上限です。既定は50MBです。"
-                             views:HelpTip.Detailed="プロジェクトごとの控えのフォルダ全体の大きさの上限です。超えたら、自動控えを古い順に消します（各モジュールの最新の自動控えは残します）。従来の控え（衝突の上書き前など）は自動では消しませんが、容量には数えます。既定は50、範囲は5〜1000です（範囲外は既定値に戻ります）。" />
-                </Grid>
+                           Classes="settingHint underHeading" TextWrapping="Wrap" />
 
                 <TextBlock Text="プロジェクトごとの設定" Classes="sectionHeading" />
                 <TextBlock Text="「適用後に Excel へ自動反映する」と「反映後にブックを保存する」は、プロジェクト一覧で VBA プロジェクトを右クリックして切り替えます。ブックの情報・リボン（customUI）の出し方と、シートの値の見せ方は、「ファイルを選ぶ」画面の「ブックの情報」「リボン（customUI）」の行で切り替えます。"
-                           Classes="settingHint" TextWrapping="Wrap" />
+                           Classes="settingHint underHeading" TextWrapping="Wrap" />
+
+                <Expander x:Name="VbaDetailExpander" Margin="0,16,0,0" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="詳しい調整"
+                          views:HelpTip.Standard="待ち時間・行数・文字数・控えの数や容量の調整です。普段は変える必要はありません。"
+                          views:HelpTip.Detailed="Excel の応答を待つ時間、依頼文に載せるブックの情報やリボンの行数・文字数の上限、控えを残す数と容量を調整します。どれも既定のままで使えるように決めてあるので、時間切れになる・依頼文が長すぎるといった困りごとがあるときだけ開いてください。">
+                    <Expander.Header>
+                        <StackPanel>
+                            <TextBlock Text="詳しい調整" Classes="settingLabel" />
+                            <TextBlock Text="待ち時間・行数・文字数・控えの数や容量。普段は変える必要はありません。" Classes="settingHint" />
+                        </StackPanel>
+                    </Expander.Header>
+                    <StackPanel Margin="12,12,12,0">
+                        <TextBlock Text="Excel の応答待ち" Classes="sectionHeading first" />
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="再試行の上限（秒、1〜30）" Classes="settingLabel" />
+                                <TextBlock Text="Excel がセル編集中やダイアログ表示中で断ってきたときに、再試行を続ける時間です。超えると「Excel が応答しません」になります。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaComTimeoutSecText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="Excel の再試行の上限（秒）"
+                                     views:HelpTip.Minimal="{Binding VbaComTimeoutSecText, StringFormat='再試行の上限（秒）: {0}'}"
+                                     views:HelpTip.Standard="Excel が呼び出しを断ったときに再試行する時間の上限です。既定は5秒です。"
+                                     views:HelpTip.Detailed="セルを編集している最中やダイアログが開いている間、Excel は外からの呼び出しを断ります。Graft は0.2秒おきに再試行し、この時間を過ぎても通らなければ、Excel が応答しないものとして中止します。既定は5秒、範囲は1〜30秒です（1.5 のような小数も使えます）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="呼び出し全体の時間切れ（秒、5〜120）" Classes="settingLabel" />
+                                <TextBlock Text="マクロの実行中などで Excel が戻ってこないときに、待つのをやめる時間です。再試行の上限以上にしてください。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaCallTimeoutSecText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="Excel の呼び出し全体の時間切れ（秒）"
+                                     views:HelpTip.Minimal="{Binding VbaCallTimeoutSecText, StringFormat='呼び出し全体の時間切れ（秒）: {0}'}"
+                                     views:HelpTip.Standard="Excel への1回の呼び出しが戻らないときに、待つのをやめる時間です。既定は30秒です。"
+                                     views:HelpTip.Detailed="マクロの実行中・中断中・VBE のダイアログ表示中などは、Excel が断りもせず戻ってこないことがあります。この時間を過ぎたら待つのをやめて「Excel が応答しません」とし、Graft 自身は固まらずに操作を続けられるようにします。既定は30秒、範囲は5〜120秒で、再試行の上限以上にする必要があります（下回る値は保存しません）。" />
+                        </Grid>
+
+                        <TextBlock Text="ブックの情報" Classes="sectionHeading" />
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="「見出し＋N 行」の N の既定（1〜20）" Classes="settingLabel" />
+                                <TextBlock Text="シートの見せ方で「見出し＋N 行」を選んだときの、最初の行数です（シートごとに変えられます）。以前の「値の見本」をオンにしていたプロジェクトは、全シートこの行数の「見出し＋N 行」として引き継ぎます。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoSampleRowsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="見出し＋N 行の N の既定"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookInfoSampleRowsText, StringFormat='見出し＋N 行の N の既定: {0}'}"
+                                     views:HelpTip.Standard="シートの見せ方で「見出し＋N 行」を選んだときの N の最初の値です。既定は5行です。"
+                                     views:HelpTip.Detailed="「ブックの情報」の下で、シートの見せ方を「見出し＋N 行」にしたときの N の最初の値です（その後はシートごとに 0〜100 で変えられます）。以前の「値の見本」をオンにしていたプロジェクトは、全シートこの行数の「見出し＋N 行」として引き継ぎます。既定は5行、範囲は1〜20です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="見出し＋N 行の最大列数（5〜100）" Classes="settingLabel" />
+                                <TextBlock Text="右側の列は、この数で切ります（切った列数は「…（他 N 列）」と伝えます）。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoMaxColumnsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="見出し＋N 行の最大列数"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookInfoMaxColumnsText, StringFormat='最大列数: {0}'}"
+                                     views:HelpTip.Standard="シートの見せ方「見出し＋N 行」で、左から何列まで読むかです。既定は30列です。"
+                                     views:HelpTip.Detailed="横に非常に長い表で、依頼文が大きくなりすぎないようにする上限です。超えた右側は読まず、「…（他 N 列）」と伝えます。既定は30列、範囲は5〜100です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="1 セルの最大文字数（10〜500）" Classes="settingLabel" />
+                                <TextBlock Text="渡す値のセルの文字が長いとき、この数で「…」をつけて切ります。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoMaxCellCharsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="1セルの最大文字数"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookInfoMaxCellCharsText, StringFormat='1セルの最大文字数: {0}'}"
+                                     views:HelpTip.Standard="渡す値の1セルの文字数の上限です。既定は60文字です。"
+                                     views:HelpTip.Detailed="長い文章が入ったセルで依頼文が膨らまないようにする上限です。超えた分は「…」をつけて切ります（改行は空白1つにまとめます）。既定は60文字、範囲は10〜500です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="ブックの情報の最大文字数（2000〜100000）" Classes="settingLabel" />
+                                <TextBlock Text="超えたら、シートの値・参照設定の順に省いて収めます。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoMaxCharsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="ブックの情報の最大文字数"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookInfoMaxCharsText, StringFormat='ブックの情報の最大文字数: {0}'}"
+                                     views:HelpTip.Standard="依頼文に入れるブックの情報全体の文字数の上限です。既定は20000文字です。"
+                                     views:HelpTip.Detailed="シートや名前が多いブックで、依頼文が大きくなりすぎないようにする上限です。超えるときは、シートの値（末尾のシートから。入る行数までは残します）、参照設定、名前付き範囲、テーブルの列名、テーブル、シートの順に（構成ほど後まで残して）省き、末尾に「（長いため一部を省略しました）」と添えます。既定は20000文字、範囲は2000〜100000です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="「全部」「範囲を指定」の最大行数（10〜5000）" Classes="settingLabel" />
+                                <TextBlock Text="シートの見せ方が「全部」「範囲を指定」のとき、1 シートから読む行数の上限です。超えた分は切り、依頼文にその旨を書きます。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoAllMaxRowsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="全部・範囲を指定の最大行数"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookInfoAllMaxRowsText, StringFormat='全部・範囲を指定の最大行数: {0}'}"
+                                     views:HelpTip.Standard="見せ方「全部」「範囲を指定」で 1 シートから読む行数の上限です。既定は500行です。"
+                                     views:HelpTip.Detailed="上限を超えるシートは、先頭からこの行数だけを読み、「何行・何列のうち何行・何列を出したか」と、続きを読むには「範囲を指定」を使うことを依頼文に書きます。ブックの情報全体の最大文字数（上の設定）も別に効きます。既定は500行、範囲は10〜5000です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="「全部」「範囲を指定」の最大列数（5〜200）" Classes="settingLabel" />
+                                <TextBlock Text="同じく、1 シートから読む列数の上限です。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookInfoAllMaxColumnsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="全部・範囲を指定の最大列数"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookInfoAllMaxColumnsText, StringFormat='全部・範囲を指定の最大列数: {0}'}"
+                                     views:HelpTip.Standard="見せ方「全部」「範囲を指定」で 1 シートから読む列数の上限です。既定は50列です。"
+                                     views:HelpTip.Detailed="横に長い表で、依頼文が大きくなりすぎないようにする上限です。超えた右側は読まず、切ったことを依頼文に書きます。既定は50列、範囲は5〜200です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+
+                        <TextBlock Text="リボン（customUI）" Classes="sectionHeading" />
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="リボンの XML の最大文字数（2000〜200000）" Classes="settingLabel" />
+                                <TextBlock Text="「内容も出す」で載せる XML の全文の上限です。超えたら行の切れ目で切って、全体の文字数を添えます。構成とコールバックの一覧は、この上限とは別に出します。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaRibbonMaxCharsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="リボンの XML の最大文字数"
+                                     views:HelpTip.Minimal="{Binding VbaRibbonMaxCharsText, StringFormat='リボンの XML の最大文字数: {0}'}"
+                                     views:HelpTip.Standard="リボン（customUI）の XML の全文を依頼文に載せる文字数の上限です。既定は30000文字です。"
+                                     views:HelpTip.Detailed="リボンの XML は大きなものだと数万文字になります。この上限を超えるときは、行の切れ目で切って、切ったことと全体の文字数を依頼文に書きます。タブ・グループ・コントロールの構成と、コールバックの一覧（VBA との照合つき）は、この上限とは別に常に出します。既定は30000文字、範囲は2000〜200000です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="ブックの保存・開き直しの時間切れ（秒、30〜600）" Classes="settingLabel" />
+                                <TextBlock Text="Excel で開いているブックを保存して閉じる・開き直す処理を待つ上限です。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookSaveOpenTimeoutSecText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="ブックの保存・開き直しの時間切れ（秒）"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookSaveOpenTimeoutSecText, StringFormat='ブックの保存・開き直しの時間切れ（秒）: {0}'}"
+                                     views:HelpTip.Standard="Excel で開いているブックのリボンを書き換えるとき、保存して閉じる処理と開き直す処理を待つ上限です。既定は120秒です。"
+                                     views:HelpTip.Detailed="大きなブックの保存・開き直しは、ほかの呼び出しの上限（呼び出し全体の時間切れ。既定30秒）を超えることがあるため、この 2 つだけ別の上限にしています。過ぎたときは Excel に保存の確認・互換性の警告・ブックのマクロのフォームなどのダイアログが出ていないかを確かめてください。時間切れのあとでも Excel 側で遅れて完了することがあるので、Graft は状態を取り直して案内します。既定は120秒、範囲は30〜600秒です。" />
+                        </Grid>
+
+                        <TextBlock Text="ブックの控え（リボンの書き換え前）" Classes="sectionHeading" />
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="ブックの控えの世代数（1〜50）" Classes="settingLabel" />
+                                <TextBlock Text="リボンを書き換える前に残す、ブック全体の控えの数です（プロジェクトごと）。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookBackupMaxGenerationsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="ブックの控えの世代数"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookBackupMaxGenerationsText, StringFormat='ブックの控えの世代数: {0}'}"
+                                     views:HelpTip.Standard="リボンを書き換える前に残す、ブック全体の控えの数です。既定は5世代です。"
+                                     views:HelpTip.Detailed="リボンの書き換えが成功するたびに、数を超えた古い控えから消します。最新の 1 件は、容量の上限を超えていても消しません。書き換える前には消しません（新しい控えが無事に書けるまで、古い控えを減らさない）。既定は5、範囲は1〜50です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="ブックの控え全体の容量（MB。50〜20000）" Classes="settingLabel" />
+                                <TextBlock Text="超えたら、古い控えから消します（最新の 1 件は残します）。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaWorkbookBackupMaxTotalMBText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="ブックの控え全体の容量"
+                                     views:HelpTip.Minimal="{Binding VbaWorkbookBackupMaxTotalMBText, StringFormat='ブックの控え全体の容量: {0} MB'}"
+                                     views:HelpTip.Standard="1 つのプロジェクトのブックの控え全体の容量の上限です。既定は500MBです。"
+                                     views:HelpTip.Detailed="ブックの控えは 1 件が数十 MB になることがあるので、Excel 側の控え（モジュールの本文）とは別のフォルダ・別の上限で数えます。既定は500、範囲は50〜20000です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+
+                        <TextBlock Text="Excel 側の控え" Classes="sectionHeading" />
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="控えの世代数（1〜200）" Classes="settingLabel" />
+                                <TextBlock Text="1 つのモジュールについて残す、反映前の自動控えと戻す前のミラーの控えの数です。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaRescueMaxGenerationsText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="控えの世代数"
+                                     views:HelpTip.Minimal="{Binding VbaRescueMaxGenerationsText, StringFormat='控えの世代数: {0}'}"
+                                     views:HelpTip.Standard="1 つのモジュールについて残す自動控えの数です。既定は20世代です。"
+                                     views:HelpTip.Detailed="反映のたびに、上書きされる前の Excel 側の本文を残します（前回と同じ内容なら増やしません）。この数を超えた古いものから自動で消します。衝突で「Graft 側で上書き」を選んだ直前などの控えは、利用者の VBE での編集を救う最後の控えなので、自動では消しません。既定は20、範囲は1〜200です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                        <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Text="控え全体の容量（MB。5〜1000）" Classes="settingLabel" />
+                                <TextBlock Text="超えたら、自動控えを古い順に消します。" Classes="settingHint" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaRescueMaxTotalMBText, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding VbaEnabled}"
+                                     views:TextBoxCommitBehavior.CommitOnEnter="True"
+                                     AutomationProperties.Name="控え全体の容量"
+                                     views:HelpTip.Minimal="{Binding VbaRescueMaxTotalMBText, StringFormat='控え全体の容量: {0} MB'}"
+                                     views:HelpTip.Standard="1 つのプロジェクトの控え全体の容量の上限です。既定は50MBです。"
+                                     views:HelpTip.Detailed="プロジェクトごとの控えのフォルダ全体の大きさの上限です。超えたら、自動控えを古い順に消します（各モジュールの最新の自動控えは残します）。従来の控え（衝突の上書き前など）は自動では消しませんが、容量には数えます。既定は50、範囲は5〜1000です（範囲外は既定値に戻ります）。" />
+                        </Grid>
+                    </StackPanel>
+                </Expander>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
