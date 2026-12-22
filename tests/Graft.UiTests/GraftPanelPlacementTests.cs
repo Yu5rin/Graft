@@ -512,4 +512,126 @@ public class GraftPanelPlacementTests : IDisposable
         var graftRow = window.GetControl<Grid>("EditorAreaGrid").RowDefinitions[2];
         graftRow.ActualHeight.Should().BeApproximately(300, 1);
     }
+
+    // ===================== 下配置の高さの記憶 =====================
+
+    // ドラッグした高さが、折りたたむと失われていた不具合の回帰テスト。折りたたみの通知が届く時点で
+    // IsGraftPanelOpenはもうfalseのため、「展開中なら高さを読む」処理が何もせずに戻っていた。
+
+    private (ShellWindow Window, ShellViewModel Shell) ShowBottomPanel(int height = 800)
+    {
+        var shell = BuildShell();
+        var window = _windows.Track(new ShellWindow(shell) { Width = 1280, Height = height });
+        window.Show();
+        WaitForWindowLoaded(window);
+        shell.IsGraftPanelOpen = true;
+        Settle(window);
+        return (window, shell);
+    }
+
+    private static void Settle(Window window)
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.CaptureRenderedFrame()?.Dispose();
+        }
+    }
+
+    private static double PanelRowHeight(ShellWindow window)
+        => window.GetControl<Grid>("EditorAreaGrid").RowDefinitions[2].ActualHeight;
+
+    /// <summary>下配置の境界を上へドラッグして、パネルを高くする。戻り値はドラッグ後の高さ。</summary>
+    private static double RaisePanel(ShellWindow window, double delta)
+    {
+        var before = PanelRowHeight(window);
+        var splitter = window.GetControl<GridSplitter>("GraftSplitter");
+        var from = splitter.TranslatePoint(new Point(200, splitter.Bounds.Height / 2), window) ?? default;
+        Drag(window, from, from - new Vector(0, delta));
+        Settle(window);
+        PanelRowHeight(window).Should().BeApproximately(before + delta, 1, "ドラッグした分だけ高くなる");
+        return PanelRowHeight(window);
+    }
+
+    private static void SetOpen(ShellWindow window, ShellViewModel shell, bool open)
+    {
+        shell.IsGraftPanelOpen = open;
+        Settle(window);
+    }
+
+    [AvaloniaFact(DisplayName = "下配置でドラッグした高さは、折りたたんで展開しても戻る")]
+    public void ドラッグした高さは折りたたみを挟んでも戻る()
+    {
+        var (window, shell) = ShowBottomPanel();
+        var dragged = RaisePanel(window, 80);
+
+        SetOpen(window, shell, false);
+        PanelRowHeight(window).Should().BeLessThan(GraftPanelRowCollapsedLimit, "折りたたみ中は見出しだけ");
+        SetOpen(window, shell, true);
+
+        PanelRowHeight(window).Should().BeApproximately(dragged, 1);
+    }
+
+    [AvaloniaFact(DisplayName = "下配置でドラッグした高さは、右へ移して下へ戻しても戻り、右の幅の記憶は変わらない")]
+    public void ドラッグした高さは配置の切り替えを挟んでも戻る()
+    {
+        var (window, shell) = ShowBottomPanel();
+        var dragged = RaisePanel(window, 80);
+
+        shell.ToggleGraftPanelPlacementCommand.Execute(null);
+        Settle(window);
+        var column = window.GetControl<Grid>("EditorAreaGrid").ColumnDefinitions[2];
+        column.ActualWidth.Should().BeApproximately(460, 1);
+        SetOpen(window, shell, false);
+        SetOpen(window, shell, true);
+        shell.ToggleGraftPanelPlacementCommand.Execute(null);
+        Settle(window);
+
+        PanelRowHeight(window).Should().BeApproximately(dragged, 1);
+        window.Close();
+        shell.Graft.GetCurrentPaneLayout().GraftPanelWidth.Should().BeApproximately(460, 0.5);
+    }
+
+    [AvaloniaTheory(DisplayName = "下配置でドラッグした高さは、閉じて開き直しても戻る（折りたたみ中の見出しの高さは記憶しない）")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ドラッグした高さは再起動後も戻る(bool collapseBeforeClose)
+    {
+        var (window1, shell1) = ShowBottomPanel();
+        var dragged = RaisePanel(window1, 80);
+        if (collapseBeforeClose) SetOpen(window1, shell1, false);
+        window1.Close();
+        shell1.Graft.GetCurrentPaneLayout().GraftPanelHeight.Should().BeApproximately(dragged, 1);
+
+        var (window2, shell2) = ShowBottomPanel();
+        PanelRowHeight(window2).Should().BeApproximately(dragged, 1);
+
+        // 開かないまま閉じても、見出しの高さで上書きしない。
+        SetOpen(window2, shell2, false);
+        window2.Close();
+        var (window3, _) = ShowBottomPanel();
+        PanelRowHeight(window3).Should().BeApproximately(dragged, 1);
+    }
+
+    [AvaloniaFact(DisplayName = "ウィンドウを低くしても、下配置の高さの記憶は縮まない")]
+    public void 低いウィンドウでは高さの記憶が縮まない()
+    {
+        var (window, shell) = ShowBottomPanel(1000);
+        var dragged = RaisePanel(window, 300);
+
+        window.Height = window.MinHeight;
+        Settle(window);
+        SetOpen(window, shell, false);
+        SetOpen(window, shell, true);
+        shell.ToggleGraftPanelPlacementCommand.Execute(null);
+        Settle(window);
+        shell.ToggleGraftPanelPlacementCommand.Execute(null);
+        Settle(window);
+        window.Close();
+
+        shell.Graft.GetCurrentPaneLayout().GraftPanelHeight.Should().BeApproximately(dragged, 1);
+    }
+
+    // 折りたたみ中の帯（見出しの実寸。実測36px）と、展開中の下限（120px）を分ける値。
+    private const double GraftPanelRowCollapsedLimit = 80;
 }

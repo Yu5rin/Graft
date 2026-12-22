@@ -43,12 +43,13 @@ public partial class ShellWindow : Window
     private double _graftPanelHeight = 260;
     private double _graftPanelWidth = 460;
 
-    // 上の _sideViewWidth と _graftPanelWidth は利用者が決めた幅（layout.jsonへ保存する値）。画面の幅が
-    // 足りない間は、それより狭い値を列へ入れる（FitPaneWidths）。下の2つは「こちらで列へ入れた幅」で、
-    // 列の幅がこれと違っていれば利用者がスプリッタで変えたと分かる。列の実寸を読んで記憶すると、
-    // 一時的に縮めた値で利用者の幅を上書きしてしまうため、この区別が要る。NaNは「その列を使っていない」。
+    // 上の3つは利用者が決めた寸法（layout.jsonへ保存する値）。下の3つは「こちらで列・行へ入れた寸法」で、
+    // 列・行の指定値がこれと違っていれば利用者がスプリッタで変えたと分かる（AdoptUserPaneSizes）。
+    // 実寸を読んで記憶しないのは、画面の幅が足りない間は利用者の幅より狭い値を列へ入れるため
+    // （FitPaneWidths）と、折りたたみ中の行は見出しの高さしか無いため。NaNは「その列・行を使っていない」。
     private double _appliedSideViewWidth = double.NaN;
     private double _appliedGraftPanelWidth = double.NaN;
+    private double _appliedGraftPanelHeight = double.NaN;
 
     // ウィンドウ本体の列の下限。XAMLの値（BodyGridの列3、EditorAreaGridの列0、サイドバーの幅）と一致させる。
     private const double SideBarWidth = 48;
@@ -416,7 +417,7 @@ public partial class ShellWindow : Window
         _sideViewWidth = SafeLength(paneLayout.SideViewWidth, 260);
         // 配置（下／右）は先に反映する。IsGraftPanelOpenが既に真（パッチ解析済み等）だと
         // このSetterがOnShellViewModelPropertyChanged経由で一時的にApplyGraftPanelStateを
-        // 呼ぶことがあるが、そのときの捕捉値（CaptureGraftPanelActualSize）は初期化前の
+        // 呼ぶことがあるが、そのときに取り込む値（AdoptUserPaneSizes）があっても初期化前の
         // 仮の寸法でしかないため、直後の_graftPanelHeight/_graftPanelWidthへの代入で
         // 必ず上書きされる（保存値が最終的に勝つ）。
         ViewModel.GraftPanelPlacement = ShellViewModel.ParseGraftPanelPlacement(paneLayout.GraftPanelPlacement);
@@ -435,7 +436,7 @@ public partial class ShellWindow : Window
     /// </summary>
     private void ApplySideViewState()
     {
-        AdoptUserPaneWidths();
+        AdoptUserPaneSizes();
         if (ViewModel.IsSideViewCollapsed)
         {
             SideViewColumn.MinWidth = 0;
@@ -457,14 +458,15 @@ public partial class ShellWindow : Window
     /// <summary>
     /// 接ぎ木パネルの折りたたみ・展開・配置（下／右）をRow/ColumnDefinitionへ反映し、
     /// パネル自体（GraftPanelControl、1インスタンスのみ）のGrid.Row/Grid.Columnを
-    /// 現在の配置に合わせて付け替える。配置切替時は<see cref="OnShellViewModelPropertyChanged"/>
-    /// が事前に<see cref="CaptureGraftPanelActualSize"/>で移動元の実寸を記憶してから呼ぶ。
+    /// 現在の配置に合わせて付け替える。行・列を書き換える前に、利用者が変えた移動元の寸法を
+    /// <see cref="AdoptUserPaneSizes"/>で取り込む。
     /// </summary>
     private void ApplyGraftPanelState()
     {
-        AdoptUserPaneWidths();
-        // 下配置・折りたたみでは列を使わない（右配置で展開する分岐だけが改めて値を入れる）。
+        AdoptUserPaneSizes();
+        // いったん「使っていない」にして、展開する分岐だけが改めて値を入れる（右配置は列、下配置は行）。
         _appliedGraftPanelWidth = double.NaN;
+        _appliedGraftPanelHeight = double.NaN;
         if (ViewModel.GraftPanelPlacement == GraftPanelPlacementKind.Right)
         {
             ApplyGraftPanelStateRight();
@@ -492,6 +494,7 @@ public partial class ShellWindow : Window
         {
             GraftPanelRow.MinHeight = GraftPanelMinHeight;
             GraftPanelRow.Height = new GridLength(_graftPanelHeight);
+            _appliedGraftPanelHeight = _graftPanelHeight;
             GraftSplitterRow.Height = GridLength.Auto;
             GraftSplitter.IsVisible = true;
         }
@@ -583,7 +586,7 @@ public partial class ShellWindow : Window
         var total = BodyGrid.Bounds.Width;
         if (total <= 0 || DataContext is not ShellViewModel) return;
 
-        AdoptUserPaneWidths();
+        AdoptUserPaneSizes();
         var rightOpen = ViewModel.GraftPanelPlacement == GraftPanelPlacementKind.Right && ViewModel.IsGraftPanelOpen;
         // 右配置で展開中は、本体の列の下限をパネルの分まで引き上げる。サイドビューの境界を
         // ドラッグしても、パネルの居場所が無くなるところまでは広げられなくなる。
@@ -612,42 +615,31 @@ public partial class ShellWindow : Window
         }
     }
 
-    /// <summary>利用者がスプリッタ（ドラッグ・矢印キー）で変えた列の幅を、記憶する幅へ取り込む。</summary>
-    private void AdoptUserPaneWidths()
-    {
-        if (IsChangedByUser(SideViewColumn, _appliedSideViewWidth))
-        {
-            _sideViewWidth = _appliedSideViewWidth = SideViewColumn.Width.Value;
-        }
-
-        if (IsChangedByUser(GraftPanelColumn, _appliedGraftPanelWidth))
-        {
-            _graftPanelWidth = _appliedGraftPanelWidth = GraftPanelColumn.Width.Value;
-        }
-
-        static bool IsChangedByUser(ColumnDefinition column, double applied)
-            => !double.IsNaN(applied) && column.Width.IsAbsolute && column.Width.Value > 0
-               && Math.Abs(column.Width.Value - applied) > 0.5;
-    }
-
     /// <summary>
-    /// 接ぎ木パネルが下配置で展開中に限り、移動元の高さを記憶する。
-    /// 折りたたみ直前・配置切替直前のどちらからも呼ばれる共通処理
-    /// （<see cref="OnShellViewModelPropertyChanged"/>参照）。
+    /// 利用者がスプリッタ（ドラッグ・矢印キー）で変えた列の幅・行の高さを、記憶する寸法へ取り込む。
+    ///
+    /// 開閉や配置の変化を受けた時点で呼んでも取りこぼさないよう、ViewModelの状態は見ない。以前の高さは
+    /// 「展開中なら行の実寸を読む」で記憶していたが、折りたたみの通知が届くときには IsGraftPanelOpen が
+    /// もう false で何も読まれず、ドラッグした高さが折りたたむと失われていた。
+    /// 行・列がこちらの入れた値のまま（折りたたみ中のAutoや、別の配置で畳んだ0を含む）なら何もしない。
     /// </summary>
-    private void CaptureGraftPanelActualSize()
+    private void AdoptUserPaneSizes()
     {
-        if (!ViewModel.IsGraftPanelOpen) return;
+        Adopt(SideViewColumn.Width, ref _appliedSideViewWidth, ref _sideViewWidth);
+        Adopt(GraftPanelColumn.Width, ref _appliedGraftPanelWidth, ref _graftPanelWidth);
+        Adopt(GraftPanelRow.Height, ref _appliedGraftPanelHeight, ref _graftPanelHeight);
 
-        // 右配置の幅はここで実寸を読まない。画面に収めるために縮めていることがあるため
-        // （AdoptUserPaneWidthsが、利用者が変えた分だけを取り込む）。
-        if (Grid.GetColumn(GraftPanelControl) != 2)
+        static void Adopt(GridLength current, ref double applied, ref double remembered)
         {
-            _graftPanelHeight = SafeLength(GraftPanelRow.ActualHeight, _graftPanelHeight);
+            if (!double.IsNaN(applied) && current.IsAbsolute && current.Value > 0
+                && Math.Abs(current.Value - applied) > 0.5)
+            {
+                remembered = applied = current.Value;
+            }
         }
     }
 
-    /// <summary>折りたたみ直前の実寸を記憶してから、View側の状態を再適用する。</summary>
+    /// <summary>折りたたみ・配置切替・サイドビューの開閉に合わせて、View側の状態を再適用する。</summary>
     private void OnShellViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
@@ -656,15 +648,7 @@ public partial class ShellWindow : Window
                 ApplySideViewState();
                 break;
             case nameof(ShellViewModel.IsGraftPanelOpen):
-                if (!ViewModel.IsGraftPanelOpen)
-                {
-                    CaptureGraftPanelActualSize();
-                }
-                ApplyGraftPanelState();
-                break;
             case nameof(ShellViewModel.GraftPanelPlacement):
-                // 移動元（切替前の配置）の実寸を、行き先を切り替える前に記憶しておく。
-                CaptureGraftPanelActualSize();
                 ApplyGraftPanelState();
                 break;
         }
@@ -741,8 +725,7 @@ public partial class ShellWindow : Window
         // 例外になっていた不具合の修正）。
 
         // 利用者が決めた幅（画面に収めるために縮めた値ではない）と、下配置の高さを記憶する。
-        AdoptUserPaneWidths();
-        CaptureGraftPanelActualSize();
+        AdoptUserPaneSizes();
 
         var paneLayout = ViewModel.Graft.GetCurrentPaneLayout();
         paneLayout.SideViewWidth = _sideViewWidth;
