@@ -68,10 +68,10 @@ public class TutorialTests : IDisposable
     // 「本当に次のステップまで進んだか」を判定できないため（テスト側の見かけ上の
     // 一致による誤判定を避ける）。
     private static readonly string[] ExpectedPrimaryLabels =
-        { "次へ", "次へ", "次へ", "適用する", "次へ", "取り消す", "終了" };
+        { "次へ", "次へ", "次へ", "次へ", "適用する", "次へ", "取り消す", "終了" };
 
-    [AvaloniaFact(DisplayName = "「使い方を学ぶ」で開始すると7ステップが順に進み、実際に解析・適用・履歴記録・復元まで行われて完走できる")]
-    public async Task 使い方を学ぶで開始すると7ステップが順に進み完走できる()
+    [AvaloniaFact(DisplayName = "「使い方を学ぶ」で開始すると8ステップが順に進み、実際に解析・適用・履歴記録・復元まで行われて完走できる")]
+    public async Task 使い方を学ぶで開始すると8ステップが順に進み完走できる()
     {
         var markerPath = Path.Combine(_realProjectDirectory, "real.txt");
         await File.WriteAllTextAsync(markerPath, "実プロジェクトの内容\n").ConfigureAwait(true);
@@ -97,43 +97,48 @@ public class TutorialTests : IDisposable
         var sampleFile = Path.Combine(sampleRoot, OnboardingSample.SampleFileName);
         var originalContent = await File.ReadAllTextAsync(sampleFile).ConfigureAwait(true);
 
-        // ステップ2: パッチが解析され、接ぎ木パネルにブロックが1件出る（クリップボードは使わない）。
+        // ステップ2: 依頼文をコピーする手順の説明（クリップボードには触れないので、解析はまだ走らない）。
         ClickPrimary(window);
         await WaitForStepAsync(window, 2).ConfigureAwait(true);
+        shell.Graft.Blocks.Should().BeEmpty();
+
+        // ステップ3: パッチが解析され、接ぎ木パネルにブロックが1件出る（クリップボードは使わない）。
+        ClickPrimary(window);
+        await WaitForStepAsync(window, 3).ConfigureAwait(true);
         shell.Graft.Blocks.Should().ContainSingle();
         shell.IsGraftPanelOpen.Should().BeTrue();
 
-        // ステップ3: 差分がエディタ領域のタブとして開く。
+        // ステップ4: 差分がエディタ領域のタブとして開く。
         ClickPrimary(window);
-        await WaitForStepAsync(window, 3).ConfigureAwait(true);
+        await WaitForStepAsync(window, 4).ConfigureAwait(true);
         shell.Editor.ActiveTab.Should().NotBeNull();
         shell.Editor.ActiveTab!.Kind.Should().Be(EditorTabKind.Diff);
 
-        // ステップ4: 「適用する」を押すと実際にファイルが書き換わる。
+        // ステップ5: 「適用する」を押すと実際にファイルが書き換わる。
         ClickPrimary(window);
-        await WaitForStepAsync(window, 4).ConfigureAwait(true);
-        AssertPrimaryLabel(window, ExpectedPrimaryLabels[3]);
-        ClickPrimary(window); // 「適用する」を実行。
         await WaitForStepAsync(window, 5).ConfigureAwait(true);
+        AssertPrimaryLabel(window, ExpectedPrimaryLabels[4]);
+        ClickPrimary(window); // 「適用する」を実行。
+        await WaitForStepAsync(window, 6).ConfigureAwait(true);
         var appliedContent = await File.ReadAllTextAsync(sampleFile).ConfigureAwait(true);
         appliedContent.Should().NotBe(originalContent, "適用によりサンプルファイルの内容が実際に書き換わっている必要がある");
         appliedContent.Should().Contain("こんにちは");
 
-        // ステップ5: 履歴ビューへ切り替わり、直前の適用が1件記録されている。
+        // ステップ6: 履歴ビューへ切り替わり、直前の適用が1件記録されている。
         shell.SelectedSideView.Should().Be(SideViewKind.History);
         shell.Graft.History.Items.Should().NotBeEmpty("適用が履歴に記録されている必要がある");
 
-        // ステップ6: 「元に戻す」を押すと実際に復元される。
+        // ステップ7: 「元に戻す」を押すと実際に復元される。
         ClickPrimary(window);
-        await WaitForStepAsync(window, 6).ConfigureAwait(true);
-        AssertPrimaryLabel(window, ExpectedPrimaryLabels[5]);
-        ClickPrimary(window); // 「元に戻す」を実行。
         await WaitForStepAsync(window, 7).ConfigureAwait(true);
         AssertPrimaryLabel(window, ExpectedPrimaryLabels[6]);
+        ClickPrimary(window); // 「元に戻す」を実行。
+        await WaitForStepAsync(window, 8).ConfigureAwait(true);
+        AssertPrimaryLabel(window, ExpectedPrimaryLabels[7]);
         var revertedContent = await File.ReadAllTextAsync(sampleFile).ConfigureAwait(true);
         revertedContent.Should().Be(originalContent, "復元により適用前の内容に戻っている必要がある");
 
-        // ステップ7: 「終了」で完走する。
+        // ステップ8: 「終了」で完走する。
         ClickPrimary(window);
         await WaitUntilAsync(() => !window.IsTutorialActive).ConfigureAwait(true);
 
@@ -165,6 +170,8 @@ public class TutorialTests : IDisposable
         await WaitForStepAsync(window, 2).ConfigureAwait(true);
         ClickPrimary(window);
         await WaitForStepAsync(window, 3).ConfigureAwait(true);
+        ClickPrimary(window);
+        await WaitForStepAsync(window, 4).ConfigureAwait(true);
 
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         await WaitUntilAsync(() => !window.IsTutorialActive).ConfigureAwait(true);
@@ -249,20 +256,23 @@ public class TutorialTests : IDisposable
 
         ClickPrimary(window);
         await WaitForStepAsync(window, 2).ConfigureAwait(true);
+
         ClickPrimary(window);
         await WaitForStepAsync(window, 3).ConfigureAwait(true);
+        ClickPrimary(window);
+        await WaitForStepAsync(window, 4).ConfigureAwait(true);
 
         var backButton = window.GetVisualDescendants().OfType<Button>()
             .Single(b => Equals(AutomationProperties.GetName(b), "前のステップに戻る"));
         backButton.IsEnabled.Should().BeTrue();
         backButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitForStepAsync(window, 2).ConfigureAwait(true);
+        await WaitForStepAsync(window, 3).ConfigureAwait(true);
 
         window.IsTutorialActive.Should().BeTrue("戻る操作自体でチュートリアルが終了してはならない");
         shell.Graft.Blocks.Should().ContainSingle("戻ってもサンプルの再生成・再解析は起きず、解析済みのブロックはそのまま残る");
 
         ClickPrimary(window);
-        await WaitForStepAsync(window, 3).ConfigureAwait(true);
+        await WaitForStepAsync(window, 4).ConfigureAwait(true);
 
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         await WaitUntilAsync(() => !window.IsTutorialActive).ConfigureAwait(true);
@@ -366,7 +376,7 @@ public class TutorialTests : IDisposable
     /// </summary>
     private sealed class AutoConfirmDialogService : IDialogService
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
             => Task.FromResult<bool?>(true);

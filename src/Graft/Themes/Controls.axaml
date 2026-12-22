@@ -272,7 +272,7 @@
                                 <!-- 透かし文字。TextPresenterは描画しないため別に持つ。 -->
                                 <TextBlock Name="PART_Watermark"
                                            Text="{TemplateBinding Watermark}"
-                                           Foreground="{DynamicResource TextDisabled}"
+                                           Foreground="{DynamicResource TextPlaceholder}"
                                            TextAlignment="{TemplateBinding TextAlignment}"
                                            TextWrapping="{TemplateBinding TextWrapping}"
                                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"

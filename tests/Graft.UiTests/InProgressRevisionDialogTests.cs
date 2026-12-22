@@ -165,7 +165,7 @@ public class InProgressRevisionDialogTests : IDisposable
 
         public List<string> ShownMessages { get; } = new();
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmCalls.Add((title, message));
             return Task.FromResult(true);

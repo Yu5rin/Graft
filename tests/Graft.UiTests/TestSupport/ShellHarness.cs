@@ -203,7 +203,7 @@ public sealed class ScriptedDialogs : IDialogService
     public List<(string Title, string Message)> ThreeWays { get; } = new();
     public List<(string Title, string Message)> Messages { get; } = new();
 
-    public Task<bool> ConfirmAsync(string title, string message)
+    public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
     {
         Confirms.Add((title, message));
         return ConfirmAnswerAsync?.Invoke(title, message) ?? Task.FromResult(ConfirmAnswer(title, message));

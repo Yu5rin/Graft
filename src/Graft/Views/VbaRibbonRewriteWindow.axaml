@@ -127,10 +127,9 @@
                     Content="{Binding RewriteButtonText}"
                     Command="{Binding RewriteCommand}"
                     views:HelpTip.Standard="控えを残してから、ブックのファイルのリボンを書き換えます（Excel で開いているブックは、先に保存して閉じ、書き換えたあとで開き直します）。"
-                    views:HelpTip.Detailed="書き換える前のブックを、データ保存先の控えのフォルダへ丸ごと写し、元と同じかを確かめてから、ブックと同じフォルダの一時ファイルへ新しいブックを書き、全部の部品を照合して置き換えます。置き換えたあとに読み直してミラーと違えば、控えから元に戻します。"
+                    views:HelpTip.Detailed="書き換える前のブックを、データ保存先の控えのフォルダへ丸ごと写し、元と同じかを確かめてから、ブックと同じフォルダの一時ファイルへ新しいブックを書き、全部の部品を照合して置き換えます。置き換えたあとに読み直して Graft のファイルと違えば、控えから元に戻します。"
                     AutomationProperties.Name="{Binding RewriteButtonText}" />
             <Button x:Name="CancelButton"
-                    Classes="primary"
                     Content="中止"
                     Command="{Binding CancelCommand}"
                     IsDefault="True"

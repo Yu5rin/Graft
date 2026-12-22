@@ -92,7 +92,7 @@ public static class VbaDataRelinker
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            return GraftResult<int>.Fail(ErrorCode.E407, "VBA ミラーの付け替えに失敗しました。" + ExceptionMessages.Describe(ex));
+            return GraftResult<int>.Fail(ErrorCode.E407, "Graft のファイル（VBA）の付け替えに失敗しました。" + ExceptionMessages.Describe(ex));
         }
     }
 

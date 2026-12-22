@@ -59,6 +59,20 @@ public sealed record GraftIssue
         return string.IsNullOrEmpty(Detail) ? head : $"{head}: {Detail}";
     }
 
+    /// <summary>
+    /// パッチの取り込み結果（ブロックの問題）を画面に出すときの文。行番号は対象ファイルではなく
+    /// AIの回答の中の位置なので、そう明記する（以前は「3行目」がファイルの3行目に読めた）。
+    /// 利用者の言葉を先に読めるよう、エラーコードは末尾に置く。
+    /// </summary>
+    public string ToAnswerDisplayText()
+    {
+        var head = Summary;
+        if (!string.IsNullOrEmpty(Path)) head = $"{head}（{Path}）";
+        if (LineNumber is > 0) head = $"{head}（AIの回答の{LineNumber}行目）";
+        if (!string.IsNullOrEmpty(Detail)) head = $"{head}: {Detail}";
+        return $"{head} [{Code}]";
+    }
+
     /// <summary>指定コードの問題を生成する。</summary>
     public static GraftIssue Of(ErrorCode code, string? detail = null, int? line = null, string? path = null,
         Severity severity = Severity.Error)

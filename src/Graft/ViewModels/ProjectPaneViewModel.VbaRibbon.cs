@@ -327,7 +327,7 @@ public sealed partial class ProjectPaneViewModel
             new[]
             {
                 new VbaChoiceOption("replace", VbaWorkbookRestoreText.ConfirmButton),
-                new VbaChoiceOption("cancel", VbaWorkbookRestoreText.CancelButton, IsDefault: true),
+                new VbaChoiceOption("cancel", VbaWorkbookRestoreText.CancelButton, IsDefault: true, IsCancel: true),
             })).ConfigureAwait(true);
         if (choice != "replace") return "置き換えをやめました。";
 

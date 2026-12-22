@@ -78,7 +78,7 @@ public static class VbaRibbonFormatter
         if (snapshot.IsFromMirror)
         {
             // ミラーから読んだ（16.14）。AI がパッチを書く相手はこのファイルなので、そう明記し、ブックへの反映の状態を添える。
-            sb.Append("- 読んだもの: **Graft のミラーのファイル（")
+            sb.Append("- 読んだもの: **Graft のファイル（")
               .Append(string.Join("・", usable.Select(p => VbaRibbonText.OneLine(p.Raw.PartName))))
               .Append("）の内容**です。").Append(snapshot.PushedSentence()).Append('\n');
         }
@@ -160,7 +160,7 @@ public static class VbaRibbonFormatter
         if (callbacks.Count == 0) return;
 
         sb.Append("## コールバックと VBA の照合").Append('\n').Append('\n');
-        sb.Append("リボンから呼ばれる VBA の手続きが、ミラー（このプロジェクトの VBA）にあるかを調べた結果です。").Append('\n').Append('\n');
+        sb.Append("リボンから呼ばれる VBA の手続きが、Graft のファイル（このプロジェクトの VBA）にあるかを調べた結果です。").Append('\n').Append('\n');
         sb.Append("| コールバック | 使われている所 | VBA |").Append('\n');
         sb.Append("|---|---|---|").Append('\n');
         var tableStart = sb.Length;

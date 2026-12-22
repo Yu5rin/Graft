@@ -119,7 +119,7 @@ public class VbaDeleteDiagnosticsTests
         r.Graft.Notice.IsVisible.Should().BeFalse();
 
         var log = await ReadLogAsync(r, logger).ConfigureAwait(true);
-        log.Should().Contain("VBA=はい").And.Contain("ミラーと同期状態の確認でキャンセル");
+        log.Should().Contain("VBA=はい").And.Contain("Graft のファイルと同期状態の確認でキャンセル");
     }
 
     [AvaloniaFact(DisplayName = "削除の診断: 未保存タブの確認でキャンセルすると、何も消さず通知も出さず、その理由がログに残る")]

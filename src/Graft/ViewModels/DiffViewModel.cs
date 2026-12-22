@@ -189,7 +189,11 @@ public sealed partial class DiffViewModel : ObservableObject
     /// falseのときは空文字列。
     /// </summary>
     public string MissingFileDetailText
-        => _plan?.Issues.FirstOrDefault(i => i.Code == ErrorCode.E210)?.ToDisplayText() ?? string.Empty;
+        => _plan?.Issues.FirstOrDefault(i => i.Code == ErrorCode.E210)?.ToAnswerDisplayText() ?? string.Empty;
+
+    /// <summary>E210 の対処文（一覧の行と同じもの）。該当しなければ空文字列。</summary>
+    public string MissingFileRemedyText
+        => _plan?.Issues.FirstOrDefault(i => i.Code == ErrorCode.E210) is { } issue ? $"対処: {issue.Remedy}" : string.Empty;
 
     /// <summary>表示中のファイルパス。未読み込み時は null。</summary>
     public string? FilePath => _plan?.Path;
@@ -284,6 +288,7 @@ public sealed partial class DiffViewModel : ObservableObject
         OnPropertyChanged(nameof(IsFailed));
         OnPropertyChanged(nameof(IsMissingFile));
         OnPropertyChanged(nameof(MissingFileDetailText));
+        OnPropertyChanged(nameof(MissingFileRemedyText));
         OnPropertyChanged(nameof(FilePath));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(HasInlineEdits));
@@ -373,7 +378,7 @@ public sealed partial class DiffViewModel : ObservableObject
 
             // 接ぎ木パネルの画面では、この失敗の文が一覧の行にも出ている。同じ文を2か所に
             // 出さないための照合に使う（InlineEditViewModel.ResultText 参照）。
-            var listed = adopter is null ? null : plan.Issues.Select(i => i.ToDisplayText()).ToArray();
+            var listed = adopter is null ? null : plan.Issues.Select(i => i.ToAnswerDisplayText()).ToArray();
 
             InlineEdits.Add(new InlineEditViewModel(
                 plan.Path, pair, fileText, srBlock.Occurrence, options, _settings.Syntax.Enabled, _ui, adoptHandler,

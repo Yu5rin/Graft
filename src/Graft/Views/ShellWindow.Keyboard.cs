@@ -343,7 +343,8 @@ public partial class ShellWindow
         {
             var candidate = targets[(currentIndex + offset + targets.Length) % targets.Length];
             if (candidate is null) continue;
-            candidate.Focus();
+            // 解析結果が無い間の「適用」のように、隠れている・無効の停留先は飛ばして次へ進む。
+            if (!candidate.IsEffectivelyVisible || !candidate.Focus()) continue;
             break;
         }
     }

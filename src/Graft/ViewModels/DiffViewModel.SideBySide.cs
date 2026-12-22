@@ -32,6 +32,7 @@ public sealed partial class DiffViewModel
         set
         {
             if (!SetProperty(ref _isSideBySide, value)) return;
+            OnPropertyChanged(nameof(EffectiveSideBySide));
             RebuildRows();
             SideBySideChangeCommitted?.Invoke(this, value);
         }
@@ -55,8 +56,30 @@ public sealed partial class DiffViewModel
         if (_isSideBySide == value) return;
         _isSideBySide = value;
         OnPropertyChanged(nameof(IsSideBySide));
+        OnPropertyChanged(nameof(EffectiveSideBySide));
         RebuildRows();
     }
+
+    private bool _isNarrow;
+
+    /// <summary>
+    /// 表示欄が狭いかどうか（<c>DiffView</c> が実寸から設定する）。狭い間は並列を選んでいても統合表示にする。
+    /// 利用者の設定（<see cref="IsSideBySide"/>）は変えないので、幅を広げれば並列へ戻る。
+    /// </summary>
+    public bool IsNarrow
+    {
+        get => _isNarrow;
+        set
+        {
+            var before = EffectiveSideBySide;
+            if (!SetProperty(ref _isNarrow, value)) return;
+            OnPropertyChanged(nameof(EffectiveSideBySide));
+            if (before != EffectiveSideBySide) RebuildRows();
+        }
+    }
+
+    /// <summary>実際の表示が並列かどうか。</summary>
+    public bool EffectiveSideBySide => _isSideBySide && !_isNarrow;
 
     // ------------------------------------------------------------------
     // 8.7 並列／統合表示
@@ -69,7 +92,7 @@ public sealed partial class DiffViewModel
             ? EnsureFullFlat().Select(l => new FlatEntry(l, -1)).ToList()
             : ApplyExpansions();
 
-        var rows = IsSideBySide ? BuildSideBySideRows(entries) : BuildUnifiedRows(entries);
+        var rows = EffectiveSideBySide ? BuildSideBySideRows(entries) : BuildUnifiedRows(entries);
         var maxCells = 0;
         foreach (var row in rows)
         {

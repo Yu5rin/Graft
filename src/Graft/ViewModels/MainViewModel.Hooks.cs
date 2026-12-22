@@ -68,7 +68,7 @@ public sealed partial class MainViewModel
         if (askFirst)
         {
             var confirmed = await _dialogs
-                .ConfirmAsync("適用後に実行するコマンドが失敗しました", $"{detail}{Environment.NewLine}{Environment.NewLine}直前の状態に戻しますか？")
+                .ConfirmAsync("適用後に実行するコマンドが失敗しました", $"{detail}{Environment.NewLine}{Environment.NewLine}直前の状態に戻しますか？", "元に戻す")
                 .ConfigureAwait(true);
             if (!confirmed) return false;
         }

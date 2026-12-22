@@ -213,7 +213,7 @@ public class VbaRibbonPackageWriterTests
         using var src = new MemoryStream(source);
         using var dst = new MemoryStream(output);
         VbaRibbonPackageWriter.Verify(src, dst, new[] { request with { Xml = Ribbon("別") } }, result)
-            .Should().Contain("ミラーの本文と違います");
+            .Should().Contain("Graft のファイルの本文と違います");
     }
 
     [Fact(DisplayName = "本文の先頭の BOM の文字は除いて UTF-8（BOM なし）で書く（読み取りとの往復で 1 文字ずれない）")]

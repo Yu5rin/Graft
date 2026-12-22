@@ -232,7 +232,7 @@ public class DataDirectoryMigrationScenarioTests : IDisposable
         public string? LastMessage { get; private set; }
         public string? LastConfirmMessage { get; private set; }
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmCallCount++;
             LastConfirmMessage = message;

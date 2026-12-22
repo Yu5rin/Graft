@@ -420,7 +420,40 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string SimilarityThresholdText { get => _similarityThresholdText; set => SetEditableProperty(ref _similarityThresholdText, value); }
     public bool AllowSimilarityMatch { get => _allowSimilarityMatch; set => SetEditableProperty(ref _allowSimilarityMatch, value); }
     public string RangeWarningLinesText { get => _rangeWarningLinesText; set => SetEditableProperty(ref _rangeWarningLinesText, value); }
-    public string NewFileEncoding { get => _newFileEncoding; set => SetEditableProperty(ref _newFileEncoding, value); }
+    public string NewFileEncoding
+    {
+        get => _newFileEncoding;
+        set
+        {
+            // 選択欄は、項目の差し替え中などに null を書き戻すことがある。値は消さない。
+            if (value is null) return;
+            KeepEncodingSelectable(value);
+            SetEditableProperty(ref _newFileEncoding, value);
+        }
+    }
+
+    /// <summary>
+    /// 新規ファイルの文字コードの選択肢。以前は自由入力で、打ち間違えても黙って UTF-8 として扱われた
+    /// （<c>DryRunPlanner</c> は shift_jis 以外をすべて UTF-8 にする）ため、選ぶ形にした。
+    /// settings.json にはこの2つ以外の表記も書けるので、そういう値は下の <see cref="KeepEncodingSelectable"/> が
+    /// 項目として足す。選んでいる項目が消えないように、一覧からは取り除かない。
+    /// </summary>
+    public ObservableCollection<ChoiceOption> NewFileEncodingOptions { get; } = new()
+    {
+        new ChoiceOption("UTF-8", "utf-8"),
+        new ChoiceOption("Shift_JIS", "shift_jis"),
+    };
+
+    /// <summary>
+    /// 選択肢に無い保存値も、そのまま選択肢にして残す。空欄で表示すると値が分からず、
+    /// 別の項目の自動保存で書き換わったようにも見えるため。実際に何で作るかを名前に添える。
+    /// </summary>
+    private void KeepEncodingSelectable(string value)
+    {
+        if (NewFileEncodingOptions.Any(o => o.Value == value)) return;
+        var actual = string.Equals(value, "shift_jis", StringComparison.OrdinalIgnoreCase) ? "Shift_JIS" : "UTF-8";
+        NewFileEncodingOptions.Add(new ChoiceOption($"{value}（{actual} として作成）", value));
+    }
     public bool NewFileBom { get => _newFileBom; set => SetEditableProperty(ref _newFileBom, value); }
     public string NewFileNewLine { get => _newFileNewLine; set => SetEditableProperty(ref _newFileNewLine, value); }
 
@@ -945,7 +978,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (folder is null) return;
 
         var confirmed = await _dialogService
-            .ConfirmAsync("インポートの確認", "現在の設定を選択したフォルダの内容で上書きします。よろしいですか？")
+            .ConfirmAsync("インポートの確認", "現在の設定を選択したフォルダの内容で上書きします。よろしいですか？", "上書きする")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

@@ -213,7 +213,7 @@ public class ExplorerFilterTests : IDisposable
     /// <summary>確認系は既定で許諾するだけの最小フェイク。</summary>
     private sealed class PromptDialogService : IDialogService
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
             => Task.FromResult((bool?)true);

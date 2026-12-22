@@ -361,7 +361,7 @@ public sealed class VbaSyncService
                 {
                     return GraftResult<VbaMirrorCreation>.Fail(
                         ErrorCode.E402,
-                        $"フォルダ（{root}）にミラーのものではないファイルがあるため、作り直せません。空のフォルダか、ミラーだけのフォルダを選んでください。",
+                        $"フォルダ（{root}）に Graft が書き出したものではないファイルがあるため、作り直せません。空のフォルダか、Graft が書き出したファイルだけのフォルダを選んでください。",
                         path: root);
                 }
 
@@ -372,7 +372,7 @@ public sealed class VbaSyncService
                     if (_trash is null || !_trash.Send(file))
                     {
                         return GraftResult<VbaMirrorCreation>.Fail(
-                            ErrorCode.E402, $"既存のミラーのファイル（{file}）をごみ箱へ送れなかったため、作り直せません。", path: file);
+                            ErrorCode.E402, $"既存の Graft のファイル（{file}）をごみ箱へ送れなかったため、作り直せません。", path: file);
                     }
                 }
 
@@ -389,7 +389,7 @@ public sealed class VbaSyncService
                 if (!VbaNameRules.CanMirror(snapshot.Name))
                 {
                     issues.Add(GraftIssue.Of(
-                        ErrorCode.E810, $"Excel のコンポーネント「{snapshot.Name}」はミラーのファイルにできない名前のため、同期の対象外です。",
+                        ErrorCode.E810, $"Excel のコンポーネント「{snapshot.Name}」は Graft のファイルにできない名前のため、同期の対象外です。",
                         path: relative, severity: Severity.Warning));
                     continue;
                 }
@@ -406,7 +406,7 @@ public sealed class VbaSyncService
 
             Directory.CreateDirectory(root);
             await _states.SaveAsync(projectId, state, ct).ConfigureAwait(true);
-            Logger?.Info("vba-create", $"Excel ブックからミラーを作成しました（{count}件）: {workbookFullName}", targetPath: root);
+            Logger?.Info("vba-create", $"Excel ブックから Graft のファイルを作成しました（{count}件）: {workbookFullName}", targetPath: root);
             return GraftResult<VbaMirrorCreation>.Ok(new VbaMirrorCreation(root, count), issues);
         }
         finally

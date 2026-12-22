@@ -356,7 +356,8 @@ public partial class EditorPane
     {
         var confirmed = await MarkdownLinkDialogs.ConfirmAsync(
             "外部リンクを開きますか？",
-            $"Markdownファイル内のリンクから、既定のブラウザで次のURLを開こうとしています。\n\n{url}\n\n信頼できるリンク先の場合のみ「OK」を押してください。")
+            $"Markdownファイル内のリンクから、既定のブラウザで次のURLを開こうとしています。\n\n{url}\n\n信頼できるリンク先の場合のみ「開く」を押してください。",
+            "開く")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

@@ -1216,7 +1216,7 @@ public sealed class ExplorerViewModel : ObservableObject, IDisposable
         if (_project is null || node is null || node.IsPlaceholder) return;
         var kind = node.IsDirectory ? "フォルダ" : "ファイル";
         var confirmed = await _dialogs
-            .ConfirmAsync("削除の確認", $"{kind}「{node.Name}」をごみ箱へ移動します。よろしいですか？")
+            .ConfirmAsync("削除の確認", $"{kind}「{node.Name}」をごみ箱へ移動します。よろしいですか？", "ごみ箱へ移動")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

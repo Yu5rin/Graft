@@ -42,14 +42,14 @@ public class VbaRibbonMirrorContextTests
 
         var text = VbaRibbonFormatter.Format(snapshot, VbaWorkbookInfoLevel.Full, 30000);
         text.Should().StartWith("# リボン（customUI）\n\n- ブック: 計画.xlsm\n");
-        text.Should().Contain("- 読んだもの: **Graft のミラーのファイル（CustomUI/customUI14.xml）の内容**です。ブックへは**まだ反映していません**。\n");
+        text.Should().Contain("- 読んだもの: **Graft のファイル（CustomUI/customUI14.xml）の内容**です。ブックへは**まだ反映していません**。\n");
         text.Should().NotContain("最後に保存したとき", "ブックのファイルではないので、15 章の注意は書かない");
         text.Should().Contain("- 部品: CustomUI/customUI14.xml（新しい形式）\n");
         text.Should().Contain("### CustomUI/customUI14.xml\n\n```xml\n", "XML の見出しはミラーのパス（AI が search/replace の対象に書ける）");
 
         var pushed = await FromMirrorAsync(new TempWorkspace(), unpushed: false);
         VbaRibbonFormatter.Format(pushed, VbaWorkbookInfoLevel.Full, 30000).Should().Contain("の内容**です。ブックへは反映済みです。\n");
-        pushed.Describe().Should().Contain("Graft のミラーのファイル CustomUI/customUI14.xml を読みました。ブックへは反映済みです。");
+        pushed.Describe().Should().Contain("Graft のファイル CustomUI/customUI14.xml を読みました。ブックへは反映済みです。");
         snapshot.Describe().Should().Contain("まだ反映していません").And.NotContain("**");
     }
 

@@ -356,7 +356,7 @@ public class ProjectMatchScenarioTests : IDisposable
     /// </summary>
     private sealed class ThrowIfConfirmedDialogService : IDialogService
     {
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
             => throw new InvalidOperationException($"想定外の確認ダイアログが呼ばれました: {title} / {message}");
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
@@ -382,7 +382,7 @@ public class ProjectMatchScenarioTests : IDisposable
 
         public string? LastThreeWayMessage { get; private set; }
 
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
         {

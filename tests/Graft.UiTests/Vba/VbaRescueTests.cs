@@ -141,7 +141,7 @@ public class VbaRescueTests : IDisposable
         await vm.RestoreAsync().ConfigureAwait(true);
 
         r.Choices.Should().ContainSingle();
-        r.Choices[0].Options.Select(o => o.Label).Should().Equal("ミラーへ戻す", "やめる");
+        r.Choices[0].Options.Select(o => o.Label).Should().Equal("Graft のファイルへ戻す", "やめる");
         r.Mirror(Module1).Should().Be(VbaP3Rig.Module1Original + "\r\n", "既存の形（CRLF・末尾改行）を保って戻る");
         (await r.StatusAsync().ConfigureAwait(true)).UnpushedCount.Should().Be(1);
         r.Excel("Module1").Code.Should().Be(excelAfterPush, "Excel へは書かない");
@@ -151,7 +151,7 @@ public class VbaRescueTests : IDisposable
         vm.StatusText.Should().Be("戻しました。履歴には記録されません。Excel に送るには『Excel へ反映』を押してください。");
         vm.ShowPushNow.Should().BeTrue("戻した直後は「今すぐ Excel へ反映」を出す（プロジェクトペインが反映の入口を配線している）");
         // 戻す前のミラーは -mirror として一覧に増える。
-        vm.Items.Select(i => i.KindText).Should().Contain("戻す前のミラー");
+        vm.Items.Select(i => i.KindText).Should().Contain("戻す前の Graft のファイル");
         r.RescueFileNames().Should().Contain(n => n.EndsWith("-mirror.txt"));
     }
 

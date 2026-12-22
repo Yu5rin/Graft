@@ -89,7 +89,7 @@ public sealed class VbaRescueViewModel : ObservableObject
     private string _warningText = string.Empty;
     private string? _restoredRelativePath;
     private int _loadVersion;
-    private string _diffCaptionText = "左: 控え / 右: 現在のミラー";
+    private string _diffCaptionText = "左: 控え / 右: 現在の Graft のファイル";
     private bool _showWorkbooks;
     private VbaWorkbookBackupRowViewModel? _selectedWorkbook;
 
@@ -107,7 +107,7 @@ public sealed class VbaRescueViewModel : ObservableObject
             ShowWhitespace = settings.Diff.ShowWhitespace,
         };
 
-        RestoreCommand = new AsyncRelayCommand(RestoreAsync, () => SelectedItem is not null, context: "控えをミラーへ戻す");
+        RestoreCommand = new AsyncRelayCommand(RestoreAsync, () => SelectedItem is not null, context: "控えを Graft のファイルへ戻す");
         DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => SelectedItem is not null, context: "控えの削除");
         OpenFolderCommand = new RelayCommand(OpenFolder);
         PushNowCommand = new AsyncRelayCommand(PushNowAsync, () => HasRestored, context: "戻したモジュールの Excel への反映");
@@ -133,8 +133,8 @@ public sealed class VbaRescueViewModel : ObservableObject
     public string GuideText => _showWorkbooks
         ? "ブックのリボンを書き換える前に、ブック全体の写しが毎回ここに残ります（シートの値も含むので、データ保存先の同期にご注意ください）。" +
           "古い控えは、設定の世代数・容量に合わせて自動で整理されます。"
-        : "「Excel へ反映」で上書きされる前の Excel 側の本文が、毎回ここに残ります。「ミラーへ戻す」は、選んだ控えの内容を" +
-          "Graft のファイル（ミラー）へ書きます。Excel にはまだ書かず、履歴にも記録されません。";
+        : "「Excel へ反映」で上書きされる前の Excel 側の本文が、毎回ここに残ります。「Graft のファイルへ戻す」は、選んだ控えの内容を" +
+          "Graft のファイルへ書きます。Excel にはまだ書かず、履歴にも記録されません。";
 
     /// <summary>差分の見方（ミラーにファイルが無い・控えと同じ、のときは、その旨を添える）。</summary>
     public string DiffCaptionText
@@ -399,10 +399,10 @@ public sealed class VbaRescueViewModel : ObservableObject
 
         var path = relative ?? row.Item.Module;
         var caption = mirror is null
-            ? "左: 控え / 右: 現在のミラー（ミラーにファイルがありません。戻すと新しく作られます）"
+            ? "左: 控え / 右: 現在の Graft のファイル（このモジュールのファイルがありません。戻すと新しく作られます）"
             : VbaTextNormalizer.Hash(mirror) == VbaTextNormalizer.Hash(rescue)
-                ? "左: 控え / 右: 現在のミラー（ミラーは、この控えと同じ内容です）"
-                : "左: 控え / 右: 現在のミラー";
+                ? "左: 控え / 右: 現在の Graft のファイル（Graft のファイルは、この控えと同じ内容です）"
+                : "左: 控え / 右: 現在の Graft のファイル";
         DiffCaptionText = caption;
         Diff.Load(VbaConflictDiff.BuildPlan(path, rescue, mirror ?? string.Empty, caption, _contextLines));
     }
@@ -439,14 +439,14 @@ public sealed class VbaRescueViewModel : ObservableObject
 
         var item = row.Item;
         var choice = await ChooseOptionAsync(new VbaChoiceRequest(
-            "ミラーへ戻しますか",
+            "Graft のファイルへ戻しますか",
             $"「{item.Module}」を、{row.TimeText} の控え（{item.KindLabel}）の内容に戻します。" + Environment.NewLine + Environment.NewLine +
-            "Graft のファイル（ミラー）が控えの内容に置き換わります。いまのミラーの内容は「戻す前のミラー」として控えに残ります。" +
+            "Graft のファイルが控えの内容に置き換わります。いまの Graft のファイルの内容は「戻す前の Graft のファイル」として控えに残ります。" +
             "Excel にはまだ書かず、履歴にも記録されません。",
             new[]
             {
-                new VbaChoiceOption("restore", "ミラーへ戻す", IsDefault: true),
-                new VbaChoiceOption("cancel", "やめる"),
+                new VbaChoiceOption("restore", "Graft のファイルへ戻す", IsDefault: true),
+                new VbaChoiceOption("cancel", "やめる", IsCancel: true),
             })).ConfigureAwait(true);
         if (choice != "restore") return;
 
@@ -484,7 +484,7 @@ public sealed class VbaRescueViewModel : ObservableObject
             new[]
             {
                 new VbaChoiceOption("delete", "控えを削除"),
-                new VbaChoiceOption("cancel", "やめる", IsDefault: true),
+                new VbaChoiceOption("cancel", "やめる", IsDefault: true, IsCancel: true),
             })).ConfigureAwait(true);
         if (choice != "delete") return;
 
@@ -573,7 +573,7 @@ public sealed class VbaRescueViewModel : ObservableObject
             new[]
             {
                 new VbaChoiceOption("delete", "控えを削除"),
-                new VbaChoiceOption("cancel", "やめる", IsDefault: true),
+                new VbaChoiceOption("cancel", "やめる", IsDefault: true, IsCancel: true),
             })).ConfigureAwait(true);
         if (choice != "delete") return;
 

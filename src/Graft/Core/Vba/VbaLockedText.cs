@@ -125,14 +125,14 @@ public static class VbaLockedText
             case VbaLockedScene.Manual:
                 return new[]
                 {
-                    new VbaChoiceOption(KeepId, "閉じる", IsDefault: true),
+                    new VbaChoiceOption(KeepId, "閉じる", IsDefault: true, IsCancel: true),
                     vbe,
                     new VbaChoiceOption(RetryId, "解除したのでもう一度反映する"),
                 };
             default:
                 return new[]
                 {
-                    new VbaChoiceOption(KeepId, "閉じる", IsDefault: true),
+                    new VbaChoiceOption(KeepId, "閉じる", IsDefault: true, IsCancel: true),
                     vbe,
                 };
         }

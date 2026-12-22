@@ -168,7 +168,7 @@ public sealed partial class MainViewModel
         var confirmed = _settings.ShowPreview
             ? await RequestApplyPreviewAsync(updatedDryRun).ConfigureAwait(true)
             : await _dialogs
-                .ConfirmAsync("適用の確認", $"{updatedDryRun.ApplicableCount}件を適用します。よろしいですか？")
+                .ConfirmAsync("適用の確認", $"{updatedDryRun.ApplicableCount}件を適用します。よろしいですか？", "適用する")
                 .ConfigureAwait(true);
         if (!confirmed) return;
 
@@ -284,7 +284,7 @@ public sealed partial class MainViewModel
                 $"r{result.Value.Revision} として適用しました。（{updatedDryRun.FailedCount}件は適用できませんでした）" +
                 $"{Environment.NewLine}適用できなかった{updatedDryRun.FailedCount}件だけを接ぎ木パネルに残しています。" +
                 "理由は各ブロックに赤字で出ています。" +
-                $"「修正を依頼」で、その{updatedDryRun.FailedCount}件の修正依頼文をコピーできます。" +
+                $"「修正依頼文をコピー」で、その{updatedDryRun.FailedCount}件の修正依頼文をコピーできます。" +
                 $"{Environment.NewLine}不要なら「破棄」で消せます。";
             await _dialogs.ShowMessageAsync("適用が完了しました", completionMessage).ConfigureAwait(true);
         }
@@ -295,7 +295,12 @@ public sealed partial class MainViewModel
         // なかった場合には出さない」仕様のため、ここまで到達している時点で成功は確定しているが、
         // 念のためentriesが1件も無い（実質的に何も変更されなかった）ケースは対象外にする。
         // Push の失敗で取り消した適用には、「元に戻す」を出さない（すでに取り消してある）。
-        if (result.Value.Entries.Count > 0 && !vbaUndone) ShowApplyUndoNotice(result.Value.Revision, vbaNoticeDetail, context.ProjectId);
+        // 適用後のコマンドの失敗などで巻き戻した適用（rolledBack）も、「適用しました」とは言わない。
+        if (result.Value.Entries.Count > 0 && !vbaUndone && !rolledBack)
+        {
+            ShowApplyUndoNotice(result.Value.Revision, vbaNoticeDetail, context.ProjectId);
+            ShowAppliedSummary(updatedPlans.Count(p => p.IsSelected && p.CanApply), result.Value.Revision, context.ProjectId);
+        }
     }
 
     /// <summary>

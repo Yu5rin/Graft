@@ -752,7 +752,7 @@ public sealed partial class ContextCollectViewModel
             new[]
             {
                 new VbaChoiceOption("give", "値を渡す"),
-                new VbaChoiceOption("cancel", "やめる", IsDefault: true),
+                new VbaChoiceOption("cancel", "やめる", IsDefault: true, IsCancel: true),
             });
         var choice = source?.ChooseAsync is { } choose
             ? await choose(request).ConfigureAwait(true)

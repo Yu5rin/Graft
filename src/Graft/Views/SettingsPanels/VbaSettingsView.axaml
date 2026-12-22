@@ -39,7 +39,7 @@
                           IsChecked="{Binding VbaEnabled}"
                           AutomationProperties.Name="Excel VBA 連携を有効にする"
                           views:HelpTip.Standard="Excel VBA の直接編集の機能全体のオン・オフです。既定はオンです。オフにすると、Excel には一切接続しません。"
-                          views:HelpTip.Detailed="オフにすると、Excel VBA 連携のボタン・メニュー・自動の取り込み・自動の反映をすべて止め、Excel(COM)を一切呼びません。すでに追加してある VBA プロジェクトは、ミラーのフォルダを普通のファイルプロジェクトとして編集・適用できますが、Excel とは同期されません（プロジェクト一覧には「VBA 連携オフ」と出ます）。オンに戻すと、溜まった未反映の変更を「Excel へ反映」で送れます。" />
+                          views:HelpTip.Detailed="オフにすると、Excel VBA 連携のボタン・メニュー・自動の取り込み・自動の反映をすべて止め、Excel(COM)を一切呼びません。すでに追加してある VBA プロジェクトは、Graft のファイルのフォルダを普通のファイルプロジェクトとして編集・適用できますが、Excel とは同期されません（プロジェクト一覧には「VBA 連携オフ」と出ます）。オンに戻すと、溜まった未反映の変更を「Excel へ反映」で送れます。" />
                 <TextBlock Text="オフにすると、VBA プロジェクトも普通のファイルとして扱い、Excel とは同期しません。" Classes="settingHint indented" />
 
                 <TextBlock Text="Excel からの取り込み" Classes="sectionHeading" />
@@ -47,8 +47,8 @@
                           IsChecked="{Binding VbaPullOnContextOpen}"
                           IsEnabled="{Binding VbaEnabled}"
                           AutomationProperties.Name="コンテキスト収集の前に Excel の最新を取り込む"
-                          views:HelpTip.Standard="「ファイルを選ぶ」画面を開くとき・依頼文をコピーするときに、先に Excel 側の変更をミラーへ取り込みます。既定はオンです。"
-                          views:HelpTip.Detailed="Excel で直接編集したコードが、古いまま AI に渡されるのを防ぎます。オンにすると、コンテキスト収集の走査の前に、Excel 側だけが変わったモジュールを取り込みます（「選んだファイルも付ける」の依頼文コピーやホットキーでも同じです）。Excel に接続できないときや、Excel 側とファイル側の両方が変わっていて取り込みを中止したときは、集めること自体は止めず、ミラーの現在の内容で続けて警告を出します。" />
+                          views:HelpTip.Standard="「ファイルを選ぶ」画面を開くとき・依頼文をコピーするときに、先に Excel 側の変更を Graft のファイルへ取り込みます。既定はオンです。"
+                          views:HelpTip.Detailed="Excel で直接編集したコードが、古いまま AI に渡されるのを防ぎます。オンにすると、コンテキスト収集の走査の前に、Excel 側だけが変わったモジュールを取り込みます（「選んだファイルも付ける」の依頼文コピーやホットキーでも同じです）。Excel に接続できないときや、Excel 側とファイル側の両方が変わっていて取り込みを中止したときは、集めること自体は止めず、Graft のファイルの現在の内容で続けて警告を出します。" />
                 <TextBlock Text="Excel で直接編集した内容が、古いまま AI に渡らないようにします。" Classes="settingHint indented" />
                 <CheckBox Classes="settingRow hinted" Content="解析の前に、対象モジュールの Excel の最新を自動で取り込む"
                           IsChecked="{Binding VbaPullBeforeDryRun}"
@@ -77,13 +77,13 @@
                           IsChecked="{Binding VbaRibbonEditEnabled}"
                           IsEnabled="{Binding VbaEnabled}"
                           AutomationProperties.Name="リボンを Graft のファイルとして扱う"
-                          views:HelpTip.Standard="ブックのリボンの XML を、ミラーの CustomUI/customUI14.xml として取り込み、直したものを「リボンをブックへ反映…」でブックへ書き戻します。既定はオンです。"
-                          views:HelpTip.Detailed="オンにすると、「Excel から取込」などでブックのリボンの XML をミラーの CustomUI/ へ取り込み、AI が直せるようにします。直したものは、プロジェクトの右クリック「リボンをブックへ反映…」で、確認のうえブックのファイルへ書き戻します（ブックは Excel で閉じておきます）。オフにすると、リボンは読み取りだけになり、CustomUI/ を作らず、あっても同期しません。" />
+                          views:HelpTip.Standard="ブックのリボンの XML を、Graft のファイルの CustomUI/customUI14.xml として取り込み、直したものを「リボンをブックへ反映…」でブックへ書き戻します。既定はオンです。"
+                          views:HelpTip.Detailed="オンにすると、「Excel から取込」などでブックのリボンの XML を Graft のファイルの CustomUI/ へ取り込み、AI が直せるようにします。直したものは、プロジェクトの右クリック「リボンをブックへ反映…」で、確認のうえブックのファイルへ書き戻します（ブックは Excel で閉じておきます）。オフにすると、リボンは読み取りだけになり、CustomUI/ を作らず、あっても同期しません。" />
                 <TextBlock Text="ブックへ書き戻す前に、ブック全体の控えを残します。控えには、シートの値も含まれます（データ保存先が同期フォルダにあるときは、控えも同期されます）。"
                            Classes="settingHint indented" TextWrapping="Wrap" />
 
                 <TextBlock Text="Excel 側の控え" Classes="sectionHeading" />
-                <TextBlock Text="「Excel へ反映」で Excel 側が上書きされる直前の本文を、毎回控えとして残します。プロジェクトの右クリック「Excel 側の控えを見る…」で、一覧・差分の確認と、ミラーへの取り込み（戻す）ができます。控えは履歴には記録されません。"
+                <TextBlock Text="「Excel へ反映」で Excel 側が上書きされる直前の本文を、毎回控えとして残します。プロジェクトの右クリック「Excel 側の控えを見る…」で、一覧・差分の確認と、Graft のファイルへの取り込み（戻す）ができます。控えは履歴には記録されません。"
                            Classes="settingHint underHeading" TextWrapping="Wrap" />
 
                 <TextBlock Text="プロジェクトごとの設定" Classes="sectionHeading" />
@@ -269,7 +269,7 @@
                         <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                             <StackPanel Classes="settingText">
                                 <TextBlock Text="控えの世代数（1〜200）" Classes="settingLabel" />
-                                <TextBlock Text="1 つのモジュールについて残す、反映前の自動控えと戻す前のミラーの控えの数です。" Classes="settingHint" />
+                                <TextBlock Text="1 つのモジュールについて残す、反映前の自動控えと戻す前の Graft のファイルの控えの数です。" Classes="settingHint" />
                             </StackPanel>
                             <TextBox Grid.Column="1" Classes="narrow" Text="{Binding VbaRescueMaxGenerationsText, UpdateSourceTrigger=LostFocus}"
                                      IsEnabled="{Binding VbaEnabled}"

@@ -15,24 +15,36 @@
     <UserControl.Styles>
         <!--
             編集欄の高さは既定で220px。差分の行が無く高さが余るとき（.fill。DiffView が付ける）は
-            残り全部まで伸ばす。行の定義を「*」にしてあるのはそのためで、高さが無限で測られる
-            Auto の行に置いたときは、この Height がそのまま効いて従来と同じ大きさになる。
+            残り全部まで伸ばす（高さは DiffView.axaml.cs が InlineEditList に与える）。以前はここに
+            MinHeight=220 を置いていて、低い窓では残り高さを超えた分が上の判定行に重なった。
+            足りないときは外側の ScrollViewer がスクロールする。
         -->
         <Style Selector="Grid#EditArea">
             <Setter Property="Height" Value="220" />
             <Setter Property="VerticalAlignment" Value="Top" />
         </Style>
+        <!-- 幅が狭いとき（.narrow）は左右を上下に積むので、その分だけ高くする。 -->
+        <Style Selector="views|InlineEditPanel.narrow Grid#EditArea">
+            <Setter Property="Height" Value="330" />
+        </Style>
         <Style Selector="views|InlineEditPanel.fill Grid#EditArea">
             <Setter Property="Height" Value="NaN" />
-            <Setter Property="MinHeight" Value="220" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
         </Style>
-        <Style Selector="StackPanel#Header">
+        <Style Selector="Grid#Header">
             <Setter Property="Margin" Value="0,0,0,8" />
         </Style>
-        <!-- 差分が無いときはこの見出しが画面の一番上に来る。右上に重なる閉じる「×」の分を空ける。 -->
-        <Style Selector="views|InlineEditPanel.noDiff StackPanel#Header">
-            <Setter Property="Margin" Value="0,0,32,8" />
+        <Style Selector="Button#AdoptButton">
+            <Setter Property="DockPanel.Dock" Value="Right" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <Style Selector="views|InlineEditPanel.narrow Button#AdoptButton">
+            <Setter Property="DockPanel.Dock" Value="Bottom" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Grid.fileLine.nearest">
+            <Setter Property="Background" Value="{DynamicResource BgSelected}" />
         </Style>
     </UserControl.Styles>
 
@@ -40,14 +52,18 @@
             Background="{DynamicResource BgElevated}" Padding="{DynamicResource SpacingMdThickness}">
         <Grid RowDefinitions="Auto,Auto,*">
 
-            <!-- ヘッダー -->
-            <StackPanel x:Name="Header" Grid.Row="0" Orientation="Horizontal" ClipToBounds="True">
-                <views:IconGlyph Data="{DynamicResource IconXCircleGeometry}"
-                                 Stroke="{DynamicResource StateError}" Margin="0,0,8,0" />
-                <TextBlock Text="マッチ失敗: SEARCH部を編集して再判定し、そのまま適用に含められます"
-                           FontWeight="{DynamicResource PaneHeadingFontWeight}" />
-                <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextSecondary}" Margin="8,0,0,0" />
-            </StackPanel>
+            <!-- ヘッダー。狭い幅でも読めるように、文は切らずに折り返す。 -->
+            <Grid x:Name="Header" Grid.Row="0" ColumnDefinitions="Auto,*">
+                <views:IconGlyph Data="{DynamicResource IconXCircleGeometry}" VerticalAlignment="Top"
+                                 Stroke="{DynamicResource StateError}" Margin="0,2,8,0" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="変更前のコードが見つかりません。下で実際の内容に合わせて直すと、適用に含められます"
+                               TextWrapping="Wrap" FontWeight="{DynamicResource PaneHeadingFontWeight}" />
+                    <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextSecondary}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </Grid>
 
             <!--
                 再判定結果。一致したときだけ「この修正で適用に含める」を押せる（AdoptCommand。
@@ -55,32 +71,34 @@
                 差し替わり、ドライランがやり直される。REPLACE部・クリップボード・元のテキストは変わらない。
                 ボタンは差し替えの受け皿が無い画面（HasAdoptHandlerがfalse）には出さない。
             -->
-            <Border Grid.Row="1" Margin="0,0,0,8" Padding="8,4" Background="{DynamicResource BgSurface}">
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Orientation="Horizontal">
-                        <views:IconGlyph Data="{DynamicResource IconCheckGeometry}"
-                                         Stroke="{DynamicResource StateOk}" Margin="0,0,8,0"
-                                         IsVisible="{Binding IsMatchSuccessful}" />
-                        <views:IconGlyph Data="{DynamicResource IconXCircleGeometry}"
-                                         Stroke="{DynamicResource StateError}" Margin="0,0,8,0"
-                                         IsVisible="{Binding !IsMatchSuccessful}" />
-                        <TextBlock Text="{Binding ResultText}" VerticalAlignment="Center"
-                                   AutomationProperties.Name="再判定結果" />
-                    </StackPanel>
-                    <Button Classes="primary" Grid.Column="1" Content="この修正で適用に含める" Margin="8,0,0,0"
+            <Border x:Name="ResultRow" Grid.Row="1" Margin="0,0,0,8" Padding="8,4" Background="{DynamicResource BgSurface}">
+                <DockPanel>
+                    <Button x:Name="AdoptButton" Classes="primary" Content="この修正で適用に含める"
                             Command="{Binding AdoptCommand}"
                             IsVisible="{Binding HasAdoptHandler}"
                             AutomationProperties.Name="この修正で適用に含める"
                             views:HelpTip.Standard="書き換えたSEARCH部で一致したときに押せます。このブロックの変更前のコードを書き換え後の内容に差し替えて、もう一度判定し、適用できる状態にします。"
                             views:HelpTip.Detailed="書き換えたSEARCH部がファイルの1箇所に確実に一致しているときだけ押せます。押すと、いま画面にある解析結果の中で、このブロックの変更前のコード（SEARCH部）だけを書き換え後の内容に差し替えて、適用前の判定をやり直します。変更後のコード（REPLACE部）は変わらず、貼り付けた元のパッチやクリップボードの内容にも触れません。やり直した判定で問題が見つかれば、通常のブロックと同じようにここで知らせます。ファイルへはまだ書き込まれず、適用ボタンを押したときに初めて書き込まれます。" />
-                </Grid>
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Panel VerticalAlignment="Center" Margin="0,0,8,0">
+                            <views:IconGlyph Data="{DynamicResource IconCheckGeometry}"
+                                             Stroke="{DynamicResource StateOk}"
+                                             IsVisible="{Binding IsMatchSuccessful}" />
+                            <views:IconGlyph Data="{DynamicResource IconXCircleGeometry}"
+                                             Stroke="{DynamicResource StateError}"
+                                             IsVisible="{Binding !IsMatchSuccessful}" />
+                        </Panel>
+                        <TextBlock Grid.Column="1" Text="{Binding ResultText}" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" AutomationProperties.Name="再判定結果" />
+                    </Grid>
+                </DockPanel>
             </Border>
 
             <!-- 左: SEARCH部の編集 / 右: 実ファイル内容 -->
-            <Grid x:Name="EditArea" Grid.Row="2" ColumnDefinitions="*,3,*">
+            <Grid x:Name="EditArea" Grid.Row="2" ColumnDefinitions="*,3,*" RowDefinitions="*">
 
-                <DockPanel Grid.Column="0">
-                    <TextBlock DockPanel.Dock="Top" Text="SEARCH部（編集可）" Margin="0,0,0,4"
+                <DockPanel x:Name="SearchSide" Grid.Column="0">
+                    <TextBlock DockPanel.Dock="Top" Text="変更前のコード（SEARCH部・直せます）" TextWrapping="Wrap" Margin="0,0,0,4"
                                FontSize="{DynamicResource CaptionFontSize}"
                                Foreground="{DynamicResource TextSecondary}" />
                     <TextBox Text="{Binding SearchText}"
@@ -95,13 +113,21 @@
                              views:HelpTip.Detailed="AIの回答には「この部分を探して、こう書き換える」という形式で変更前・変更後のコードが含まれますが、変更前の部分（SEARCH部）が右側の実際のファイル内容と一致せず、適用できなかった状態です。多くの場合、AIが前提にしたコードと実際のファイルが少しだけ食い違っています。このテキストボックスを右側の「実際のファイル内容」を見ながら実際の記述に合わせて書き換えると、入力の200ミリ秒後に自動で再判定され、上の「再判定結果」が一致に変われば適用できるようになります。ここでの編集はこの1件の変更にのみ影響し、まだファイルへは書き込まれません。" />
                 </DockPanel>
 
-                <Border Grid.Column="1" Background="{DynamicResource BorderSubtle}" />
+                <Border x:Name="Divider" Grid.Column="1" Background="{DynamicResource BorderSubtle}" />
 
-                <DockPanel Grid.Column="2" Margin="8,0,0,0">
-                    <TextBlock DockPanel.Dock="Top" Text="実際のファイル内容" Margin="0,0,0,4"
-                               FontSize="{DynamicResource CaptionFontSize}"
-                               Foreground="{DynamicResource TextSecondary}" />
-                    <ListBox ItemsSource="{Binding FileLines}" Background="{DynamicResource BgSurface}"
+                <DockPanel x:Name="FileSide" Grid.Column="2" Margin="8,0,0,0">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <TextBlock Text="{Binding FileContentCaption}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                   FontSize="{DynamicResource CaptionFontSize}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                        <Button x:Name="UseNearestButton" Content="ここに合わせる" Padding="8,2"
+                                FontSize="{DynamicResource CaptionFontSize}"
+                                Command="{Binding UseNearestCommand}" IsVisible="{Binding HasNearest}"
+                                AutomationProperties.Name="似た箇所の内容に合わせる"
+                                views:HelpTip.Standard="色の付いた行の内容を、左の「変更前のコード」欄へ入れます。適用するには、そのあと「この修正で適用に含める」を押します。"
+                                views:HelpTip.Detailed="右の欄で色が付いている行は、AIが指定した変更前のコードに最も似ている場所です。押すと、その行の内容で左の欄を置き換えて、もう一度判定します。変更後のコード（REPLACE部）は変わらないので、実際のファイルにだけあった違い（値の変更など）は上書きされます。適用する前に差分で確かめてください。" />
+                    </WrapPanel>
+                    <ListBox x:Name="FileList" ItemsSource="{Binding FileLines}" Background="{DynamicResource BgSurface}"
                              BorderThickness="0" FontFamily="{DynamicResource CodeFontFamily}"
                              FontSize="{DynamicResource CodeFontSize}"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -117,10 +143,11 @@
                         </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="vm:FileLineViewModel">
-                                <Grid ColumnDefinitions="40,*">
-                                    <TextBlock Grid.Column="0" Text="{Binding LineNumberText}" TextAlignment="Right"
+                                <Grid Classes="fileLine" Classes.nearest="{Binding IsNearest}" ColumnDefinitions="3,40,*">
+                                    <Border Grid.Column="0" Background="{DynamicResource Accent}" IsVisible="{Binding IsNearest}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding LineNumberText}" TextAlignment="Right"
                                                Padding="0,0,8,0" Foreground="{DynamicResource TextSecondary}" />
-                                    <views:CodeLineControl Grid.Column="1" LineText="{Binding Text}"
+                                    <views:CodeLineControl Grid.Column="2" LineText="{Binding Text}"
                                                            Tokens="{Binding Tokens}" IsDiffRow="False" />
                                 </Grid>
                             </DataTemplate>

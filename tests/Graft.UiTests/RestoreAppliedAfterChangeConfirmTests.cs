@@ -273,7 +273,7 @@ public class RestoreAppliedAfterChangeConfirmTests : IDisposable
 
         public Func<string, bool> ConfirmResponder { get; set; } = _ => true;
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmMessages.Add((title, message));
             return Task.FromResult(ConfirmResponder(title));

@@ -333,7 +333,7 @@ public class FontSettingsTests : IDisposable
     /// <summary>何もしない最小のダイアログ実装（HelpTipTests.NullDialogServiceと同じ形）。</summary>
     private sealed class NullDialogService : IDialogService
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
             => Task.FromResult<bool?>(true);

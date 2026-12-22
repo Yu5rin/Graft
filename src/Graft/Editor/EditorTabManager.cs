@@ -93,7 +93,8 @@ public sealed class EditorTabManager
         // ときの確認。DocumentSessionはダイアログを知らないので、ここで差し込む。
         opened.Value.ConfirmLossySave = (fileName, detail) => _dialogs.ConfirmAsync(
             "文字コードで表せない文字",
-            $"「{fileName}」: {detail}。このまま保存しますか？");
+            $"「{fileName}」: {detail}。このまま保存しますか？",
+            "保存する");
 
         var tab = new EditorTabViewModel(opened.Value, CloseAsync) { IsPreview = preview };
         Tabs.Add(tab);

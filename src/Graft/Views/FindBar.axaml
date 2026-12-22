@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Graft.Views"
+             x:Class="Graft.Views.FindBar"
+             IsVisible="False">
+    <!--
+        長い文書を読む窓（取扱説明書・最新のログ）の検索欄。Ctrl+F で開く。どこを探すかは窓ごとに違うため、
+        ここは入力と移動の指示だけを受け持ち、実際の検索は窓の側がする。
+    -->
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="16,0,16,8">
+        <TextBox x:Name="QueryBox" Grid.Column="0" Watermark="探す語（Enter: 次へ、Shift+Enter: 前へ）"
+                 AutomationProperties.Name="探す語"
+                 local:HelpTip.Standard="探す語を入力します。Enterで次の一致へ移ります。"
+                 local:HelpTip.Detailed="この窓の本文から探す語を入力します。大文字と小文字は区別しません。Enterで次の一致、Shift+Enterで前の一致へ移り、Escapeで検索欄を閉じます。" />
+        <TextBlock x:Name="CountText" Grid.Column="1" MinWidth="72" Margin="8,0" TextAlignment="Right"
+                   VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}"
+                   AutomationProperties.Name="一致の件数" />
+        <Button x:Name="PreviousButton" Grid.Column="2" Content="前へ" AutomationProperties.Name="前の一致へ"
+                local:HelpTip.Standard="前の一致へ移ります。"
+                local:HelpTip.Detailed="ひとつ前の一致へ移ります。先頭では最後の一致へ回り込みます。Shift+Enterでも同じです。" />
+        <Button x:Name="NextButton" Grid.Column="3" Content="次へ" Margin="8,0,0,0" AutomationProperties.Name="次の一致へ"
+                local:HelpTip.Standard="次の一致へ移ります。"
+                local:HelpTip.Detailed="次の一致へ移ります。末尾では最初の一致へ回り込みます。Enterでも同じです。" />
+        <Button x:Name="CloseFindButton" Grid.Column="4" Content="×" Margin="8,0,0,0" AutomationProperties.Name="検索欄を閉じる"
+                local:HelpTip.Standard="検索欄を閉じます。"
+                local:HelpTip.Detailed="検索欄を閉じ、本文の選択を解除します。Escapeでも閉じられます。" />
+    </Grid>
+</UserControl>

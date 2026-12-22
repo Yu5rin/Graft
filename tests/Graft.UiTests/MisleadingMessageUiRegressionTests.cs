@@ -330,7 +330,7 @@ public class MisleadingMessageUiRegressionTests : IDisposable
         public List<string> MessageTitles => Messages.ConvertAll(m => m.Title);
         public List<string> ConfirmTitles { get; } = new();
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmTitles.Add(title);
             return Task.FromResult(true);

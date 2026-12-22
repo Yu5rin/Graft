@@ -11,7 +11,7 @@
         - DatePicker.SelectedDate は DateTimeOffset? を直接扱うため、v2.0のWPF版で必要だった
           DateTime? との変換コンバータは使わない。
     -->
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
 
         <!--
             見出しと復元ボタン。2種類の復元操作を並べる。
@@ -19,44 +19,52 @@
             - 「ここまで戻す」（RestoreThroughCommand）: 選んだリビジョンより新しいものをすべて
               新しい順に取り消し、選んだ時点の状態まで一気に戻す（追加機能）。
             アイコン・文言（HelpTip・AutomationProperties.Name）の両方で明確に区別する。
+
+            以前は見出しの右端に14pxほどのアイコンだけで置いていた。適用を取り消すのは一番大事な
+            救済なのに、初めての人には何のボタンか分からないため、文字を付けて見出しの下の段へ出した。
+            文言は右クリックメニュー・説明・チュートリアルと同じ「この適用を取り消す」にする。
+            サイドビューは最小180pxまで縮むので、入りきらないときは折り返す（WrapPanel）。
         -->
-        <Grid Grid.Row="0" Margin="12,0,8,0" MinHeight="{DynamicResource PaneHeaderHeight}" ColumnDefinitions="*,Auto,Auto">
-            <TextBlock Grid.Column="0"
-                       Text="履歴"
+        <Grid Grid.Row="0" Margin="12,0,8,0" MinHeight="{DynamicResource PaneHeaderHeight}">
+            <TextBlock Text="履歴"
                        VerticalAlignment="Center"
                        FontSize="{DynamicResource PaneHeadingFontSize}"
                        FontWeight="{DynamicResource PaneHeadingFontWeight}"
                        Foreground="{DynamicResource TextSecondary}" />
+        </Grid>
+        <WrapPanel Grid.Row="1" Margin="8,0,8,4">
             <Button x:Name="RestoreButton"
-                    Grid.Column="1"
                     Command="{Binding RestoreCommand}"
-                    Padding="4"
-                    Classes="subtle"
-                    BorderThickness="0"
+                    Margin="0,0,4,4"
+                    Padding="8,4"
                     local:HelpTip.Standard="この履歴だけを取り消し、適用する直前の状態へ戻します。"
                     local:HelpTip.Detailed="下の一覧で選んでいる履歴（適用の記録）だけを取り消し、その履歴を適用する直前の状態へファイルを戻します。それより新しい履歴には影響しません。選んだ履歴より新しい変更もまとめて取り消したい場合は、隣の「ここまで戻す」ボタンを使ってください。"
                     AutomationProperties.Name="この適用を取り消す">
-                <local:IconGlyph Data="{DynamicResource IconRotateCcwGeometry}" />
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <local:IconGlyph Width="14" Height="14" Data="{DynamicResource IconRotateCcwGeometry}" />
+                    <TextBlock Text="この適用を取り消す" VerticalAlignment="Center" />
+                </StackPanel>
             </Button>
-            <Button Grid.Column="2"
+            <Button x:Name="RestoreThroughButton"
                     Command="{Binding RestoreThroughCommand}"
-                    Margin="2,0,0,0"
-                    Padding="4"
-                    Classes="subtle"
-                    BorderThickness="0"
+                    Margin="0,0,0,4"
+                    Padding="8,4"
                     local:HelpTip.Standard="選択した履歴より新しい変更をすべて取り消し、その時点まで一気に戻します。"
                     local:HelpTip.Detailed="下の一覧で選んでいる履歴より新しい履歴をすべて新しい順に取り消し、選んだ履歴を適用した直後の状態を再現します。「この適用を取り消す」が1件だけを取り消すのに対し、こちらは選んだ地点までまとめて戻します。実行前に対象の履歴数と影響するファイルの一覧を確認するダイアログが出ます。この操作自体も新しい履歴として記録されるため、戻しすぎた場合は「この適用を取り消す」であとから元に戻せます。最新の履歴を選んでいるときは取り消す対象が無いため無効になります。"
                     AutomationProperties.Name="選択した履歴までまとめて戻す">
-                <local:IconGlyph Data="{DynamicResource IconRewindGeometry}" />
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <local:IconGlyph Width="14" Height="14" Data="{DynamicResource IconRewindGeometry}" />
+                    <TextBlock Text="ここまで戻す" VerticalAlignment="Center" />
+                </StackPanel>
             </Button>
-        </Grid>
+        </WrapPanel>
 
         <!--
             ファイル単位の変更履歴（エクスプローラの右クリックメニュー「このファイルの変更履歴」）で
             絞り込み中であることを明示するバナー。絞り込みなしのときはIsVisible=falseで消える。
             「解除しないと元の一覧に戻れない」という迷子を防ぐため、解除ボタンを同じ行に常設する。
         -->
-        <Border Grid.Row="1"
+        <Border Grid.Row="2"
                 Margin="8,0,8,4"
                 Padding="8,6"
                 Background="{DynamicResource BgHover}"
@@ -84,7 +92,7 @@
             （×）もExplorerViewのファイル名絞り込みには付いているのに無かった（実機Xvfbで
             確認済み）。ExplorerView.axaml（アイコン＋TextBox＋条件付き×）と同じ構成に揃える。
         -->
-        <Grid Grid.Row="2" Margin="8,0,8,4" ColumnDefinitions="Auto,*,Auto">
+        <Grid Grid.Row="3" Margin="8,0,8,4" ColumnDefinitions="Auto,*,Auto">
             <local:IconGlyph Grid.Column="0"
                              Data="{DynamicResource IconSearchGeometry}"
                              Width="14" Height="14"
@@ -127,7 +135,7 @@
             期間プリセットは、よく使う「直近の適用を見たい」操作のたびに日付を打ち直さずに済むようにするもの
             （選ぶと下の手入力欄へ即座に反映する。HistoryPaneViewModel.DatePreset参照）。
         -->
-        <Grid Grid.Row="3" Margin="8,0,8,4" ColumnDefinitions="*,4,*">
+        <Grid Grid.Row="4" Margin="8,0,8,4" ColumnDefinitions="*,4,*">
             <ComboBox x:Name="TypeCombo"
                       Grid.Column="0"
                       HorizontalAlignment="Stretch"
@@ -159,7 +167,7 @@
             サイドビューの幅に3項目分の枠が収まらないため（HistoryPaneViewModel参照）。
             細かい範囲を指定したいときのために、上のプリセットとは別に残している。
         -->
-        <Grid Grid.Row="4" Margin="8,0,8,4" ColumnDefinitions="Auto,*,Auto,*"
+        <Grid Grid.Row="5" Margin="8,0,8,4" ColumnDefinitions="Auto,*,Auto,*"
               IsVisible="{Binding IsCustomDateRange}">
             <TextBlock Grid.Column="0" Text="期間" VerticalAlignment="Center"
                        Margin="0,0,6,0"
@@ -179,7 +187,7 @@
                      local:HelpTip.Detailed="下の履歴一覧を絞り込む期間の終了日です。「2026-12-31」のように年-月-日の形式で入力してください。空にすると終了日側の制限は無くなります。上のプリセットを選ぶと自動で入力されます。" />
         </Grid>
 
-        <Grid Grid.Row="6">
+        <Grid Grid.Row="7">
             <ListBox x:Name="RevisionListBox"
                      ItemsSource="{Binding Items}"
                      SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
@@ -243,7 +251,9 @@
                                            Text="{Binding RevisionLabel}"
                                            FontWeight="SemiBold"
                                            FontSize="{DynamicResource BodyFontSize}" />
+                                <!-- 種別の無い適用が大半なので、無いときに「-」の札を出すと意味の無い記号が行に並ぶ。札ごと出さない。 -->
                                 <Border Grid.Column="1"
+                                        IsVisible="{Binding HasType}"
                                         Margin="6,0,0,0"
                                         Padding="4,0"
                                         Background="{DynamicResource BgHover}">

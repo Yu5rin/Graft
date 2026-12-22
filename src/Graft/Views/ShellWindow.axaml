@@ -13,7 +13,7 @@
         Foreground="{DynamicResource TextPrimary}">
     <!--
         9.2 レイアウト: 上からコマンドバー(40px)／本体／ステータスバー(24px)。
-        本体は左からサイドバー(48px固定)／サイドビュー(幅可変・記憶)／エディタ領域＋
+        本体は左からサイドバー(60px固定)／サイドビュー(幅可変・記憶)／エディタ領域＋
         接ぎ木パネル。接ぎ木パネルはコードの下（既定、高さ可変・記憶）とコードの右
         （3列、幅可変・記憶）のどちらかに配置でき、切替は接ぎ木パネルのヘッダーボタンで行う
         （利用者からの改善要望）。GridSplitterで幅・高さを調整できる。
@@ -79,9 +79,9 @@
                     説明のための飾りなので、幅が足りないときは見出しを先に隠し、ボタンは残す
                     （Converters.WideEnoughForToolbarLabels。しきい値は実機の画面写真で、
                     最小幅960pxでもボタンが欠けない境目を測って決めた）。
-                  - 「履歴」「設定」「？」は作業の流れの外にある補助なので、右端にまとめる。
-                    履歴は適用を取り消す入口でもあるが、サイドバーの履歴アイコンと
-                    Ctrl+Shift+Hからも開けるため、右端に寄せても取り消しが遠くならない。
+                  - 「設定」「？」は作業の流れの外にある補助なので、右端にまとめる。
+                    以前はここに「履歴」もあったが、サイドバーの「履歴」と入口が2つ並んでいたため外した。
+                    開く手段はサイドバー・Ctrl+Shift+H・コマンドパレット「履歴を開く」に残る。
                   - 「依頼文をコピー」「貼り付けて解析」は、本体が最もよく使う操作、▼が
                     それ以外の入口という分割ボタン。以前は「プロンプト」を押してテンプレートを
                     選んでコピー、の3クリックだったが、本体を押すだけで既定の依頼文がコピーできる。
@@ -106,6 +106,16 @@
                           SelectedItem="{Binding Graft.ProjectPane.SelectedItem, Mode=TwoWay}"
                           ItemTemplate="{StaticResource NameItemTemplate}"
                           AutomationProperties.Name="プロジェクトを選択" />
+                <!-- 何も選んでいないと欄が空白で、何の欄か分からない。共通テーマのComboBoxは
+                     PlaceholderText を描かないので、文字を重ねる（クリックは下の欄へ通す）。 -->
+                <TextBlock x:Name="ProjectPlaceholderText"
+                           Grid.Column="0"
+                           Text="プロジェクトを選ぶ"
+                           Margin="9,0,28,0"
+                           VerticalAlignment="Center"
+                           IsHitTestVisible="False"
+                           Foreground="{DynamicResource TextSecondary}"
+                           IsVisible="{Binding #ProjectComboBox.SelectedItem, Converter={x:Static ObjectConverters.IsNull}}" />
 
                 <ScrollViewer x:Name="ToolbarButtonsScroll"
                               Grid.Column="1"
@@ -117,7 +127,6 @@
                         <MultiBinding Converter="{x:Static views:Converters.ToolbarButtonsMaxWidth}">
                             <Binding ElementName="RootWindow" Path="ClientSize.Width" />
                             <Binding ElementName="ProjectComboBox" Path="Bounds.Width" />
-                            <Binding ElementName="HistoryButton" Path="Bounds.Width" />
                             <Binding ElementName="SettingsButton" Path="Bounds.Width" />
                             <Binding ElementName="ShortcutsButton" Path="Bounds.Width" />
                         </MultiBinding>
@@ -203,7 +212,7 @@
                 </ScrollViewer>
 
                 <!--
-                    右端固定グループ（履歴・設定・？）。作業の流れの外にある補助機能をまとめる。
+                    右端固定グループ（設定・？）。作業の流れの外にある補助機能をまとめる。
                     x:Name="CommandBarRightGroup"は回帰テスト（右端グループにあることの確認）が
                     拠り所にする。アイコンのみのボタンは、ツールチップと読み上げの名前で
                     何のボタンかが分かるようにしてある。
@@ -213,14 +222,6 @@
                             Orientation="Horizontal"
                             Spacing="2"
                             VerticalAlignment="Center">
-
-                    <Button x:Name="HistoryButton"
-                            Content="履歴"
-                            Command="{Binding Graft.ShowHistoryCommand}"
-                            Classes="subtle"
-                            views:HelpTip.Standard="これまでに適用した変更の一覧を開きます。選んで取り消すことができます（Ctrl+Shift+H）。"
-                            views:HelpTip.Detailed="これまでに「適用」したすべての変更が、時系列の一覧として記録されています。過去のどれかを選ぶと、その時点の内容を確認したり、適用を取り消したりできます。誤った変更を適用してしまったときのやり直し手段です。ショートカットキーはCtrl+Shift+Hです。"
-                            AutomationProperties.Name="履歴ビューを開く" />
 
                     <Button x:Name="SettingsButton"
                             Command="{Binding Graft.OpenSettingsCommand}"
@@ -287,8 +288,20 @@
                                 「コピー」ボタン自体は変更しない（マウスで1件ずつ選んで内容を
                                 確認してからコピーしたい場合の経路として残す）。
                             -->
+                            <!-- 出力形式の切り替え。一覧は選んでいる形式の分だけを出す
+                                 （PromptCopyViewModel.VisibleTemplates）。 -->
+                            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,6,0,0">
+                                <RadioButton x:Name="StandardFormatRadio" Content="標準の形式" GroupName="PromptFormat"
+                                             IsChecked="{Binding !UseGraftFormat, Mode=OneWay}"
+                                             AutomationProperties.Name="標準の形式の依頼文を出す"
+                                             views:HelpTip.Standard="多くのAIが自然に出せる形式（SEARCH/REPLACE）で回答させる依頼文です。通常はこちらを使います。" />
+                                <RadioButton x:Name="GraftFormatRadio" Content="Graft独自形式" GroupName="PromptFormat"
+                                             IsChecked="{Binding UseGraftFormat, Mode=TwoWay}"
+                                             AutomationProperties.Name="Graft独自形式の依頼文を出す"
+                                             views:HelpTip.Standard="ファイルの改名やフォルダの作成、変更の要約まで指示できる、Graft独自の形式で回答させる依頼文です。" />
+                            </StackPanel>
                             <ListBox x:Name="PromptTemplateListBox"
-                                     ItemsSource="{Binding Templates}"
+                                     ItemsSource="{Binding VisibleTemplates}"
                                      SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}"
                                      MaxHeight="220"
                                      Margin="0,8,0,0"
@@ -300,7 +313,7 @@
                                 </ListBox.Styles>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding DisplayText}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding ListText}" TextWrapping="Wrap" />
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
@@ -339,7 +352,8 @@
                                       AutomationProperties.Name="選んだファイルも付ける"
                                       views:HelpTip.Standard="依頼文の後ろに、「ファイルを選ぶ」画面で選んだファイルの内容も付けてコピーします。依頼文とファイルを1回の貼り付けでAIへ渡せます。"
                                       views:HelpTip.Detailed="オンにすると、テンプレートをコピーするとき、依頼文の後ろに「ファイルを選ぶ」画面で選んだファイルの内容も続けてコピーします。依頼文とファイルを別々に2回コピーして貼る手間が要りません。テンプレートの本文に変数 {{files}} がある場合はそこへファイルが入るため、二重には付きません。既定はオフ（従来どおり依頼文だけ）で、切り替えは保存され次回も効きます。" />
-                            <Button Content="コピー"
+                            <!-- このドロップダウンの目的の操作なので主ボタンにする。 -->
+                            <Button x:Name="PromptCopyButton" Classes="primary" Content="コピー"
                                     Command="{Binding CopyCommand}"
                                     HorizontalAlignment="Right"
                                     Margin="0,8,0,0"
@@ -363,7 +377,7 @@
                 （折りたたみ機能と喧嘩しないための対応）。
             -->
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="48" />
+                <ColumnDefinition Width="60" />
                 <ColumnDefinition Width="260" MinWidth="0" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" MinWidth="320" />

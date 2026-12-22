@@ -171,7 +171,7 @@ public static class Converters
             var list = values.ToList();
             var windowWidth = list.Count > 0 ? list[0] : 0;
             // 2番目以降はすべて「ボタン列の外にあって、幅を差し引くべき要素」の実測幅
-            // （プロジェクト選択と、右端グループの履歴・設定・？）。要素が増減しても、
+            // （プロジェクト選択と、右端グループの設定・？）。要素が増減しても、
             // ここは数え直さずに済む。
             var occupied = list.Skip(1).Sum();
 

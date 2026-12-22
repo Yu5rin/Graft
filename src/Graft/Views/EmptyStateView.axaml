@@ -59,6 +59,7 @@
                        FontSize="{DynamicResource CaptionFontSize}"
                        IsVisible="{Binding Hint, ElementName=Root, Converter={x:Static views:Converters.NotEmptyString}}" />
             <Button x:Name="ActionButton"
+                    Classes.primary="{Binding IsActionPrimary, ElementName=Root}"
                     Content="{Binding ActionText, ElementName=Root}"
                     AutomationProperties.Name="{Binding ActionText, ElementName=Root}"
                     Command="{Binding ActionCommand, ElementName=Root}"

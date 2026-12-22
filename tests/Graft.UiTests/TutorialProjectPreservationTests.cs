@@ -120,6 +120,8 @@ public class TutorialProjectPreservationTests : IDisposable
         await WaitForStepAsync(window, 2).ConfigureAwait(true);
         ClickPrimary(window);
         await WaitForStepAsync(window, 3).ConfigureAwait(true);
+        ClickPrimary(window);
+        await WaitForStepAsync(window, 4).ConfigureAwait(true);
 
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         await WaitUntilAsync(() => !window.IsTutorialActive).ConfigureAwait(true);
@@ -159,10 +161,10 @@ public class TutorialProjectPreservationTests : IDisposable
     private static async Task CompleteTutorialAsync(ShellWindow window)
     {
         await WaitForStepAsync(window, 1).ConfigureAwait(true);
-        for (var step = 1; step <= 7; step++)
+        for (var step = 1; step <= 8; step++)
         {
             ClickPrimary(window);
-            if (step >= 7)
+            if (step >= 8)
             {
                 await WaitUntilAsync(() => !window.IsTutorialActive).ConfigureAwait(true);
             }
@@ -233,7 +235,7 @@ public class TutorialProjectPreservationTests : IDisposable
     /// <summary>TutorialTests.AutoConfirmDialogServiceと同じ役割の使い捨て実装。</summary>
     private sealed class AutoConfirmDialogService : IDialogService
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
             => Task.FromResult<bool?>(true);

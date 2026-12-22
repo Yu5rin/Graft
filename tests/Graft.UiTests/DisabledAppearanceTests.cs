@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -112,6 +113,15 @@ public class DisabledAppearanceTests : IDisposable
             .GetVisualDescendants().OfType<Button>()
             .Single(b => AutomationProperties.GetName(b) == automationName);
 
+    // 結果が無いと隠れるボタンは、無効時の配色を確かめるために表示させる（無効のままになる）。
+    private static Button Show(Window window, Button button)
+    {
+        button.IsVisible = true;
+        Dispatcher.UIThread.RunJobs();
+        window.CaptureRenderedFrame()?.Dispose();
+        return button;
+    }
+
     [AvaloniaFact(DisplayName = "起動直後（パッチ未解析）は「破棄」「プレビュー」「適用」「修正を依頼」がいずれも無効である")]
     public void 起動直後は接ぎ木ツールバーのボタンがいずれも無効である()
     {
@@ -126,13 +136,19 @@ public class DisabledAppearanceTests : IDisposable
         IsEffectivelyDisabled(FindButtonByName(window, "適用できるかを再チェック")).Should().BeTrue();
         IsEffectivelyDisabled(FindButtonByName(window, "適用を実行")).Should().BeTrue();
         IsEffectivelyDisabled(FindButtonByName(window, "失敗ブロックの修正依頼文をコピー")).Should().BeTrue();
+
+        // 解析結果が無い間は、結果への操作ボタンはそもそも出さない。
+        foreach (var name in new[] { "解析結果を破棄", "適用できるかを再チェック", "適用を実行", "失敗ブロックの修正依頼文をコピー" })
+        {
+            FindButtonByName(window, name).IsVisible.Should().BeFalse(name);
+        }
     }
 
     [AvaloniaFact(DisplayName = "「破棄」ボタン（アイコン＋文字）は無効時にアイコンと文字の両方がtext.disabledへ変わる")]
     public void 破棄ボタンは無効時にアイコンと文字がグレーアウトする()
     {
         var window = OpenFreshShellWindow();
-        var discard = FindButtonByName(window, "解析結果を破棄");
+        var discard = Show(window, FindButtonByName(window, "解析結果を破棄"));
         IsEffectivelyDisabled(discard).Should().BeTrue("起動直後は解析結果が無く無効のはず");
 
         var label = discard.GetVisualDescendants().OfType<TextBlock>().Single(t => Equals(t.Text, "破棄"));
@@ -150,13 +166,13 @@ public class DisabledAppearanceTests : IDisposable
     {
         var window = OpenFreshShellWindow();
 
-        var discard = FindButtonByName(window, "解析結果を破棄");
+        var discard = Show(window, FindButtonByName(window, "解析結果を破棄"));
         var discardLabel = discard.GetVisualDescendants().OfType<TextBlock>().Single(t => Equals(t.Text, "破棄"));
 
-        var recovery = FindButtonByName(window, "失敗ブロックの修正依頼文をコピー");
+        var recovery = Show(window, FindButtonByName(window, "失敗ブロックの修正依頼文をコピー"));
         // Content="修正を依頼"（文字列）はContentPresenterが暗黙にTextBlockを生成する。
         var recoveryLabel = recovery.GetVisualDescendants().OfType<TextBlock>()
-            .Single(t => Equals(t.Text, "修正を依頼"));
+            .Single(t => Equals(t.Text, "修正依頼文をコピー"));
 
         ((ISolidColorBrush)discardLabel.Foreground!).Color.Should().Be(
             ((ISolidColorBrush)recoveryLabel.Foreground!).Color,

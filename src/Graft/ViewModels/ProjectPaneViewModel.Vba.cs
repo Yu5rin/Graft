@@ -628,7 +628,7 @@ public sealed partial class ProjectPaneViewModel
 
         Notify?.Invoke(chosen.ModuleCount >= 0
             ? $"「{updated.Value.DisplayName}」を追加しました（モジュール {chosen.ModuleCount} 件）。"
-            : $"「{updated.Value.DisplayName}」を追加しました（既存のミラーを使います）。");
+            : $"「{updated.Value.DisplayName}」を追加しました（既存の Graft のファイルを使います）。");
     }
 
     // ------------------------------------------------------------------

@@ -754,7 +754,7 @@ public class MarkdownPreviewTests : IDisposable
         public List<(string Title, string Message)> ConfirmCalls { get; } = new();
         public List<(string Title, string Message)> MessageCalls { get; } = new();
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmCalls.Add((title, message));
             return Task.FromResult(ConfirmResult);

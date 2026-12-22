@@ -74,7 +74,7 @@ public sealed class VbaSyncStateStore
             {
                 GraftIssue.Of(
                     ErrorCode.E812,
-                    $"このミラーの同期の記録は別のブック（{state.WorkbookFullName}）のものだったため使いません。" +
+                    $"このフォルダの同期の記録は別のブック（{state.WorkbookFullName}）のものだったため使いません。" +
                     "ファイルと Excel の違いは、すべて衝突として確認します。別のブックへ結び付け直すときは、" +
                     "プロジェクトを削除して「Excel ブックから追加」で「作り直す」を選ぶと、迷わず揃います。",
                     severity: Severity.Warning),

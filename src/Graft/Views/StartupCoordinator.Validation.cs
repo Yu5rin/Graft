@@ -265,7 +265,7 @@ public sealed partial class StartupCoordinator
         InProgressRevisionIssue issue, IDialogService dialogService, RevisionRestorer revisionRestorer)
     {
         var confirmed = await dialogService
-            .ConfirmAsync("未完了の適用を検出しました", StartupReport.BuildRollbackPrompt(issue))
+            .ConfirmAsync("未完了の適用を検出しました", StartupReport.BuildRollbackPrompt(issue), "元に戻す")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

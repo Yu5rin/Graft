@@ -77,7 +77,7 @@ public class UnsavedChangesConfirmationTests : IDisposable
         public bool? NextThreeWayResult { get; set; }
         public (string Title, string Message, string YesLabel, string NoLabel)? LastThreeWayCall { get; private set; }
 
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(false);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(false);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
         {

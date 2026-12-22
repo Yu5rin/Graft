@@ -155,7 +155,7 @@ public class ApplyFlowFixesTests : IDisposable
         _dialogs.Shown.Should().NotContain(s => s.Title == "適用が完了しました", "全件成功ではダイアログを出さない（従来どおり）");
     }
 
-    [AvaloniaFact(DisplayName = "一部適用の完了ダイアログは、失敗ブロックが残っていることと「修正を依頼」「破棄」の使い方を案内する")]
+    [AvaloniaFact(DisplayName = "一部適用の完了ダイアログは、失敗ブロックが残っていることと「修正依頼文をコピー」「破棄」の使い方を案内する")]
     public async Task 一部適用の完了ダイアログの文言が実態と合う()
     {
         await PartiallyApplyAsync().ConfigureAwait(true);
@@ -163,7 +163,7 @@ public class ApplyFlowFixesTests : IDisposable
         var shown = _dialogs.Shown.Should().ContainSingle(s => s.Title == "適用が完了しました").Subject;
         shown.Message.Should().Contain("1件は適用できませんでした");
         shown.Message.Should().Contain("接ぎ木パネルに残しています");
-        shown.Message.Should().Contain("修正を依頼");
+        shown.Message.Should().Contain("修正依頼文をコピー");
         shown.Message.Should().Contain("破棄");
     }
 
@@ -586,7 +586,7 @@ public class ApplyFlowFixesTests : IDisposable
         public int ConfirmCount { get; private set; }
         public int PromptCount { get; private set; }
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmCount++;
             return Task.FromResult(true);

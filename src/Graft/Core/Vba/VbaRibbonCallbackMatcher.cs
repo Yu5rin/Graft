@@ -75,7 +75,7 @@ public static class VbaRibbonCallbackMatcher
             .Select(g =>
             {
                 var (status, detail) = declarations is null || modules is null
-                    ? (VbaRibbonCallbackStatus.Unchecked, "VBA のミラーを読めなかったため、照合できていません")
+                    ? (VbaRibbonCallbackStatus.Unchecked, "Graft の VBA のファイルを読めなかったため、照合できていません")
                     : Resolve(g.Name, declarations, modules);
                 return new VbaRibbonCallbackCheck(g.Name, g.Usages, status, detail);
             })

@@ -15,7 +15,7 @@ namespace Graft.UiTests;
 /// <summary>
 /// 初回起動ガイド（<see cref="OnboardingWindow"/>）の最終画面（Screen4）の回帰テスト。
 /// 利用者からの指摘「接ぎ木が体験できないので、ソフトの中核を体験できない」への対応として、
-/// 従来「完了」ボタン1つだった最終画面を「使い方を学ぶ」「チュートリアルを終了」の2択に
+/// 従来「完了」ボタン1つだった最終画面を「使い方を学ぶ」「使い始める」の2択に
 /// 変更した。<see cref="OnboardingWindow.StartTutorialRequested"/>が、この2択とスキップ・Escの
 /// 組み合わせで正しく立つ／立たないことを検証する（実際の画面上チュートリアル本体の進行は
 /// TutorialTests.cs側で検証する。このウィンドウ自体はシェルの実コントロールを知らないため）。
@@ -43,7 +43,7 @@ public class OnboardingFinalScreenTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    [AvaloniaFact(DisplayName = "最終画面まで進むと「使い方を学ぶ」「チュートリアルを終了」の2択が表示され、下段のNext/Skipは隠れる")]
+    [AvaloniaFact(DisplayName = "最終画面まで進むと「使い方を学ぶ」「使い始める」の2択が表示され、下段のNext/Skipは隠れる")]
     public async Task 最終画面の2択が表示される()
     {
         var onboarding = _windows.Track(new OnboardingWindow(new AppPaths(_baseDirectory)));
@@ -58,7 +58,7 @@ public class OnboardingFinalScreenTests : IDisposable
 
         var buttons = onboarding.GetVisualDescendants().OfType<Button>().ToList();
         buttons.Should().Contain(b => Equals(b.Content, "使い方を学ぶ") && b.IsVisible);
-        buttons.Should().Contain(b => Equals(b.Content, "チュートリアルを終了") && b.IsVisible);
+        buttons.Should().Contain(b => Equals(b.Content, "使い始める") && b.IsVisible);
 
         var nextButton = buttons.Single(b => Equals(b.Content, "次へ"));
         var skipButton = buttons.Single(b => Equals(b.Content, "スキップ"));
@@ -66,8 +66,8 @@ public class OnboardingFinalScreenTests : IDisposable
         skipButton.IsVisible.Should().BeFalse("最終画面では画面内の2択に一本化し、下段のスキップは隠す");
     }
 
-    [AvaloniaFact(DisplayName = "「チュートリアルを終了」を選ぶとStartTutorialRequestedはfalseのまま完了マーカーが書かれて閉じる")]
-    public async Task チュートリアルを終了を選ぶとStartTutorialRequestedはfalse()
+    [AvaloniaFact(DisplayName = "「使い始める」を選ぶとStartTutorialRequestedはfalseのまま完了マーカーが書かれて閉じる")]
+    public async Task 使い始めるを選ぶとStartTutorialRequestedはfalse()
     {
         var appPaths = new AppPaths(_baseDirectory);
         var onboarding = _windows.Track(new OnboardingWindow(appPaths));
@@ -82,12 +82,12 @@ public class OnboardingFinalScreenTests : IDisposable
 
         var closed = false;
         onboarding.Closed += (_, _) => closed = true;
-        RaiseClick(onboarding, "チュートリアルを終了");
+        RaiseClick(onboarding, "使い始める");
         await SettleAsync().ConfigureAwait(true);
 
         closed.Should().BeTrue();
         onboarding.StartTutorialRequested.Should().BeFalse();
-        OnboardingWindow.HasCompleted(appPaths).Should().BeTrue("「チュートリアルを終了」でも表示済みフラグは書き出される必要がある");
+        OnboardingWindow.HasCompleted(appPaths).Should().BeTrue("「使い始める」でも表示済みフラグは書き出される必要がある");
     }
 
     [AvaloniaFact(DisplayName = "「使い方を学ぶ」を選ぶとStartTutorialRequestedがtrueになり完了マーカーも書かれて閉じる")]

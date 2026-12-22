@@ -52,7 +52,7 @@ public class AvaloniaDialogServiceChainedDialogTests
             {
                 switch (kind)
                 {
-                    case Kind.Confirm: await service.ConfirmAsync("題名", "本文"); break;
+                    case Kind.Confirm: await service.ConfirmAsync("題名", "本文", "実行する"); break;
                     case Kind.ConfirmDestructive: await service.ConfirmDestructiveAsync("題名", "本文", "削除する"); break;
                     case Kind.ConfirmThreeWay: await service.ConfirmThreeWayAsync("題名", "本文", "はい", "いいえ"); break;
                     case Kind.Prompt: await service.PromptAsync("題名", "本文", "初期値"); break;

@@ -5,10 +5,12 @@
              x:Class="Graft.Views.SideBar"
              Focusable="False">
     <!--
-        9.2 サイドバー（48px固定）。プロジェクト／エクスプローラ／履歴／検索の4ビューを
+        9.2 サイドバー（60px固定）。プロジェクト／エクスプローラ／履歴／検索の4ビューを
         アイコンで切り替える。並び順は「プロジェクトを登録→ファイルを見る→履歴を確認→
         必要なら検索する」というワークフロー順。既定表示はプロジェクトビュー
         （ShellViewModel）なので、起動直後は一番上のアイコンが選択状態になる。
+        記号だけでは何の切り替えか分からないので、アイコンの下に名前を添える。以前の幅48pxには
+        いちばん長い「プロジェクト」（9pxで約54px）が入らないため、60pxにした。
         同じアイコンの再クリックでサイドビューを折りたたむ
         （ShellViewModel.SelectSideView）。DataContextはShellWindowから継承する。
 
@@ -18,10 +20,17 @@
     -->
     <UserControl.Styles>
         <Style Selector="Button.sideBarIcon">
-            <Setter Property="Width" Value="48" />
-            <Setter Property="Height" Value="40" />
+            <Setter Property="Width" Value="60" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.sideBarIcon TextBlock">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,3,0,0" />
         </Style>
         <Style Selector="Button.sideBarIcon.active /template/ Border#PART_Border">
             <Setter Property="Background" Value="{DynamicResource BgSelected}" />
@@ -41,7 +50,10 @@
                     views:HelpTip.Standard="プロジェクト一覧。登録したフォルダを切り替えます。"
                     views:HelpTip.Detailed="Graftで開いているプロジェクト（登録済みのフォルダ）の一覧を表示します。複数のプロジェクトを登録している場合、ここでクリックすると作業対象を切り替えられます。同じアイコンをもう一度押すと、このサイドビューを閉じて元の広さに戻せます。"
                     AutomationProperties.Name="プロジェクトビューを切り替え">
-                <views:IconGlyph Data="{DynamicResource IconLayersGeometry}" />
+                <StackPanel>
+                    <views:IconGlyph Data="{DynamicResource IconLayersGeometry}" HorizontalAlignment="Center" />
+                    <TextBlock Text="プロジェクト" />
+                </StackPanel>
             </Button>
 
             <Button Classes="sideBarIcon"
@@ -51,17 +63,23 @@
                     views:HelpTip.Standard="ファイル一覧。プロジェクト内のファイルを開いて編集します。"
                     views:HelpTip.Detailed="今選んでいるプロジェクトのフォルダ・ファイルをツリー表示します。ファイルをクリックすると右側のエディタで開いて、直接手で編集することもできます。AIに頼らず自分で細かく直したいときや、AIが適用した結果を見比べたいときに使います。"
                     AutomationProperties.Name="エクスプローラビューを切り替え">
-                <views:IconGlyph Data="{DynamicResource IconFolderGeometry}" />
+                <StackPanel>
+                    <views:IconGlyph Data="{DynamicResource IconFolderGeometry}" HorizontalAlignment="Center" />
+                    <TextBlock Text="ファイル" />
+                </StackPanel>
             </Button>
 
             <Button Classes="sideBarIcon"
                     Classes.active="{Binding IsHistoryActive}"
                     Command="{Binding SelectSideViewCommand}"
                     CommandParameter="{x:Static vm:SideViewKind.History}"
-                    views:HelpTip.Standard="適用の履歴。過去の変更を確認して取り消せます。"
+                    views:HelpTip.Standard="適用の履歴。過去の変更を確認して取り消せます（Ctrl+Shift+H）。"
                     views:HelpTip.Detailed="これまでに「適用」した変更が、新しい順に一覧表示されます。それぞれの変更内容を確認できるほか、選んで取り消し、その適用の直前の状態へ戻すこともできます。適用した結果に問題があったときの、やり直し手段です。"
                     AutomationProperties.Name="履歴ビューを切り替え">
-                <views:IconGlyph Data="{DynamicResource IconHistoryGeometry}" />
+                <StackPanel>
+                    <views:IconGlyph Data="{DynamicResource IconHistoryGeometry}" HorizontalAlignment="Center" />
+                    <TextBlock Text="履歴" />
+                </StackPanel>
             </Button>
 
             <Button Classes="sideBarIcon"
@@ -71,7 +89,10 @@
                     views:HelpTip.Standard="横断検索。プロジェクト全体の文字列を検索・置換します。"
                     views:HelpTip.Detailed="今のプロジェクト内のすべてのファイルを対象に、文字列を検索します。見つかった箇所をまとめて別の文字列へ置き換えることもできます。特定のファイル名が分からず、どのファイルに何が書いてあるかを横断的に探したいときに使います。"
                     AutomationProperties.Name="検索ビューを切り替え">
-                <views:IconGlyph Data="{DynamicResource IconSearchGeometry}" />
+                <StackPanel>
+                    <views:IconGlyph Data="{DynamicResource IconSearchGeometry}" HorizontalAlignment="Center" />
+                    <TextBlock Text="検索" />
+                </StackPanel>
             </Button>
 
         </StackPanel>

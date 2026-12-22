@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using Graft.Core;
 
 namespace Graft.Views;
@@ -770,7 +771,7 @@ internal static class ManualMarkdownRenderer
             {
                 var anchor = linkMatch.Groups["anchor"].Value.TrimStart('#');
                 var linkText = linkMatch.Groups["text"].Value;
-                var link = new Button
+                var link = new LinkButton
                 {
                     Content = linkText,
                     Background = Brushes.Transparent,
@@ -799,6 +800,34 @@ internal static class ManualMarkdownRenderer
         }
         Grid.SetColumn(text, 1);
         row.Children.Add(text);
+    }
+
+    /// <summary>
+    /// 文の中や目次に置くリンクのボタン。ボタンの既定の最小の高さと中央寄せのままだと、隣の番号や地の文より
+    /// 文字が下や上にずれる。最小の高さを外して上に詰め、文の中では中の文字の基準線を行の基準線として申告する
+    /// （埋め込みの部品は、申告が無いと下端が基準線に乗る）。見た目のスタイルは Button のまま。
+    /// </summary>
+    private sealed class LinkButton : Button
+    {
+        public LinkButton()
+        {
+            MinHeight = 0;
+            MinWidth = 0;
+            VerticalAlignment = VerticalAlignment.Top;
+            VerticalContentAlignment = VerticalAlignment.Top;
+        }
+
+        protected override Type StyleKeyOverride => typeof(Button);
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var size = base.MeasureOverride(availableSize);
+            if (this.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault() is { } text)
+            {
+                SetValue(TextBlock.BaselineOffsetProperty, Padding.Top + text.TextLayout.Baseline);
+            }
+            return size;
+        }
     }
 
     // ------------------------------------------------------------------
@@ -1408,7 +1437,7 @@ internal static class ManualMarkdownRenderer
         }
 
         var target = kind == LinkKind.Anchor ? url.TrimStart('#') : url;
-        var button = new Button
+        var button = new LinkButton
         {
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
@@ -1457,7 +1486,7 @@ internal static class ManualMarkdownRenderer
         if (id.Length == 0 || id.Contains(' ')) return null;
         if (!ctx.FootnoteDefs.ContainsKey(id)) return null;
 
-        var button = new Button
+        var button = new LinkButton
         {
             Content = $"[{id}]",
             Background = Brushes.Transparent,
@@ -1658,7 +1687,7 @@ internal static class ManualMarkdownRenderer
             return run;
         }
 
-        var button = new Button
+        var button = new LinkButton
         {
             Content = $"🖼 {label}（クリックで開く）",
             Background = Brushes.Transparent,

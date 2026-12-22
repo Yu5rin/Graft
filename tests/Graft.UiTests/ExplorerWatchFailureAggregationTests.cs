@@ -130,7 +130,7 @@ public class ExplorerWatchFailureAggregationTests : IDisposable
     {
         public List<string> ShownMessages { get; } = new();
 
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(false);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(false);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
             => Task.FromResult((bool?)null);

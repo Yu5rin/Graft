@@ -131,6 +131,7 @@ public sealed partial class MainViewModel
         if (string.Equals(_lastAppliedNoticeProjectId, project.Id, StringComparison.Ordinal))
         {
             DismissApplyUndoNotice();
+            ClearAppliedSummary();
             LastAppliedRevision = null;
             _lastAppliedNoticeProjectId = null;
         }

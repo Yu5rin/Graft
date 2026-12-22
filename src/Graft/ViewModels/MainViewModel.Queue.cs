@@ -46,7 +46,7 @@ public sealed partial class MainViewModel
 
         var duplicateCount = addResult.Issues.Count(i => i.Code == ErrorCode.E007);
         var confirmMessage = BuildTruncatedPatchConfirmMessage(addResult.Value.Count, duplicateCount);
-        var confirmed = await _dialogs.ConfirmAsync("続きの依頼文をコピーしますか？", confirmMessage).ConfigureAwait(true);
+        var confirmed = await _dialogs.ConfirmAsync("続きの依頼文をコピーしますか？", confirmMessage, "コピーする").ConfigureAwait(true);
         if (!confirmed)
         {
             return;
@@ -126,10 +126,12 @@ public sealed partial class MainViewModel
                 "別のプロジェクトで積んだ変更が含まれています",
                 $"キューには、「{string.Join("」「", names)}」で積んだ変更が含まれています。" +
                 $"現在選んでいるのは「{currentName}」で、結合した変更はこのプロジェクトに対して解析・適用されます。" +
-                Environment.NewLine + Environment.NewLine + "このまま結合して解析しますか？").ConfigureAwait(true);
+                Environment.NewLine + Environment.NewLine + "このまま結合して解析しますか？",
+                "結合して解析").ConfigureAwait(true);
             if (!proceed) return;
         }
 
+        ClearAppliedSummary();
         _currentPatch = merged.Value;
         _dryRunFromQueue = true;
         ResetVbaApplyChoices(); // 結合したパッチは新しいパッチ。前の選択（ファイルだけ適用する等）を持ち越さない。

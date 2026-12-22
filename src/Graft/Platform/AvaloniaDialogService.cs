@@ -77,15 +77,15 @@ public sealed class AvaloniaDialogService : IDialogService
         OnButtonRowBuiltForTests(window, buttons.Children.OfType<Button>().ToList());
     }
 
-    public Task<bool> ConfirmAsync(string title, string message)
+    public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
     {
         var window = BuildShell(title, out var body);
         AddMessage(body, message);
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var buttons = AddButtonRow(body, title, message);
-        var ok = CreateButton("OK", isDefault: true, isCancel: false);
-        var cancel = CreateButton("キャンセル", isDefault: false, isCancel: true);
+        var ok = CreateButton(actionLabel, isDefault: true, isCancel: false);
+        var cancel = CreateButton(CancelLabel, isDefault: false, isCancel: true);
         ok.Click += (_, _) => Complete(window, tcs, true);
         cancel.Click += (_, _) => Complete(window, tcs, false);
         // 不具合修正（実機報告）: Windowsの作法（メモ帳・Office等）は肯定的な選択肢が左。
@@ -102,10 +102,10 @@ public sealed class AvaloniaDialogService : IDialogService
 
     /// <summary>
     /// 取り返しのつかない操作の確認（<see cref="IDialogService.ConfirmDestructiveAsync"/>）。ボタンは
-    /// 「実行（<paramref name="actionLabel"/>）」「キャンセル」の順（肯定が左。<see cref="ConfirmAsync"/> と同じ並び）だが、
-    /// 既定（Enter）とフォーカスは<b>キャンセル</b>に置く。<see cref="ConfirmAsync"/> は左の「OK」が既定なので、
+    /// 「実行（<paramref name="actionLabel"/>）」「やめる」の順（肯定が左。<see cref="ConfirmAsync"/> と同じ並び）だが、
+    /// 既定（Enter）とフォーカスは<b>やめる</b>に置く。<see cref="ConfirmAsync"/> は左の実行ボタンが既定なので、
     /// 履歴の削除のように戻せない操作にそのまま使うと、確認を読まずに Enter を押しただけで実行されてしまう。
-    /// Esc もキャンセル（キャンセルは既定と取り消しの両方を兼ねる）。
+    /// Esc も「やめる」（やめるは既定と取り消しの両方を兼ねる）。
     /// </summary>
     public Task<bool> ConfirmDestructiveAsync(string title, string message, string actionLabel)
     {
@@ -115,7 +115,8 @@ public sealed class AvaloniaDialogService : IDialogService
 
         var buttons = AddButtonRow(body, title, message);
         var action = CreateButton(actionLabel, isDefault: false, isCancel: false);
-        var cancel = CreateButton("キャンセル", isDefault: true, isCancel: true);
+        // 既定（Enter）でも青くしない（primary: false）。青は「押すと進むボタン」の意味にそろえる。
+        var cancel = CreateButton(CancelLabel, isDefault: true, isCancel: true, primary: false);
         action.Click += (_, _) => Complete(window, tcs, true);
         cancel.Click += (_, _) => Complete(window, tcs, false);
         buttons.Children.Add(action);
@@ -138,7 +139,7 @@ public sealed class AvaloniaDialogService : IDialogService
         var buttons = AddButtonRow(body, title, message);
         var yes = CreateButton(yesLabel, isDefault: true, isCancel: false);
         var no = CreateButton(noLabel, isDefault: false, isCancel: false);
-        var cancel = CreateButton("キャンセル", isDefault: false, isCancel: true);
+        var cancel = CreateButton(CancelLabel, isDefault: false, isCancel: true);
         yes.Click += (_, _) => Complete(window, tcs, true);
         no.Click += (_, _) => Complete(window, tcs, false);
         cancel.Click += (_, _) => Complete(window, tcs, null);
@@ -444,7 +445,14 @@ public sealed class AvaloniaDialogService : IDialogService
         AvaloniaUiServices.SharedClipboard.SetText(text);
     }
 
-    private static Button CreateButton(string label, bool isDefault, bool isCancel)
+    /// <summary>
+    /// 確認ダイアログの「やめる側」のボタンの文言。並びは常に「実行（動詞）→やめる」にする
+    /// （入力ダイアログ <see cref="PromptAsync"/> は確認ではないので「キャンセル」のまま）。
+    /// </summary>
+    private const string CancelLabel = "やめる";
+
+    /// <param name="primary">青く塗るか。null なら既定（Enter）のボタンを塗る。やめる側が既定のときは false を渡す。</param>
+    private static Button CreateButton(string label, bool isDefault, bool isCancel, bool? primary = null)
     {
         var button = new Button
         {
@@ -456,7 +464,7 @@ public sealed class AvaloniaDialogService : IDialogService
         };
         // 見た目の整備: 既定（Enterで確定される）ボタンは「主」にする。1つのダイアログで
         // IsDefaultは1つだけなので、「主は原則1つ」の約束もそのまま守られる。
-        if (isDefault)
+        if (primary ?? isDefault)
         {
             button.Classes.Add("primary");
         }

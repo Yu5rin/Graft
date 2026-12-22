@@ -130,6 +130,7 @@ public sealed partial class MainViewModel : ObservableObject
         };
         History.RevisionSelected += OnRevisionSelected;
         History.RevisionRestored += OnRevisionRestored;
+        WireAppliedSummary(); // 解析結果の有無と、適用後に残す結果表示（MainViewModel.AppliedSummary.cs）。
         // Excel VBA 連携（MainViewModel.VbaApply.cs）: 取り消し・復元の後の Push と、Push 中に受け付けない操作。
         History.AfterRestoreAsync = PushVbaAfterRestoreAsync;
         History.IsOperationBlocked = () => IsVbaPushing;
@@ -469,6 +470,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async void OnRevisionRestored(object? sender, EventArgs e)
     {
+        // 取り消した適用について「適用しました 元に戻す」を残さない（履歴の画面から取り消すと、
+        // 「r1 を取り消しました」と並んで矛盾していた）。
+        DismissApplyUndoNotice();
+        ClearAppliedSummary();
         if (ProjectPane.SelectedItem is null) return;
         await ProjectPane.LoadAsync().ConfigureAwait(true);
         DiscardCurrentPatch();
@@ -537,6 +542,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        ClearAppliedSummary();
         _currentPatch = parsed.Value;
         _dryRunFromQueue = false;
         // 新しいパッチ。前のパッチで選んだ「ファイルだけ適用する」・上書きの承認は引き継がない（Excel VBA 連携）。

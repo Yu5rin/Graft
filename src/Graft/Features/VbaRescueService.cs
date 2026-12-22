@@ -49,7 +49,7 @@ public sealed record VbaRescueItem(string FileName, string FullPath, VbaRescueFi
     public string KindLabel => Kind switch
     {
         VbaRescueKind.Auto => "反映前の自動控え",
-        VbaRescueKind.Mirror => "戻す前のミラー",
+        VbaRescueKind.Mirror => "戻す前の Graft のファイル",
         _ => "上書き前",
     };
 }
@@ -437,7 +437,7 @@ public sealed class VbaRescueService
         var relative = await ResolveMirrorPathAsync(project, item.Module, ct).ConfigureAwait(true);
         if (relative is null)
         {
-            return Failed(null, $"戻し先のミラーのファイルを特定できませんでした（モジュール {item.Module}）。");
+            return Failed(null, $"戻し先の Graft のファイルを特定できませんでした（モジュール {item.Module}）。");
         }
 
         var full = Path.Combine(project.Root, relative.Replace('/', Path.DirectorySeparatorChar));
@@ -464,14 +464,14 @@ public sealed class VbaRescueService
                 if (!current.IsSuccess)
                 {
                     return new VbaRescueRestoreOutcome(
-                        VbaRescueRestoreStatus.Failed, relative, null, "現在のミラーのファイルを読めなかったため、戻しませんでした。", current.Issues);
+                        VbaRescueRestoreStatus.Failed, relative, null, "現在の Graft のファイルを読めなかったため、戻しませんでした。", current.Issues);
                 }
 
                 if (string.Equals(
                         VbaTextNormalizer.Hash(current.Value.Text), VbaTextNormalizer.Hash(rescueText), StringComparison.Ordinal))
                 {
                     return new VbaRescueRestoreOutcome(
-                        VbaRescueRestoreStatus.AlreadySame, relative, null, "ミラーは、すでにこの控えと同じ内容です。", Array.Empty<GraftIssue>());
+                        VbaRescueRestoreStatus.AlreadySame, relative, null, "Graft のファイルは、すでにこの控えと同じ内容です。", Array.Empty<GraftIssue>());
                 }
 
                 // 戻す前のミラーを Mirror の控えとして残す。残せなければ戻さない（利用者が Graft で書いた内容が失われるため）。
@@ -480,10 +480,10 @@ public sealed class VbaRescueService
                 {
                     var issue = GraftIssue.Of(
                         ErrorCode.E816,
-                        $"{relative}: 戻す前のミラーの内容を控えに保存できなかったため、戻しませんでした。{kept.Failure} 控えの保存先: {DirectoryOf(project)}",
+                        $"{relative}: 戻す前の Graft のファイルの内容を控えに保存できなかったため、戻しませんでした。{kept.Failure} 控えの保存先: {DirectoryOf(project)}",
                         path: relative);
                     return new VbaRescueRestoreOutcome(
-                        VbaRescueRestoreStatus.Failed, relative, null, "戻す前のミラーを控えに保存できなかったため、戻しませんでした。", new[] { issue });
+                        VbaRescueRestoreStatus.Failed, relative, null, "戻す前の Graft のファイルを控えに保存できなかったため、戻しませんでした。", new[] { issue });
                 }
 
                 backupPath = kept.Path;
@@ -493,13 +493,13 @@ public sealed class VbaRescueService
             if (!written.IsSuccess)
             {
                 return new VbaRescueRestoreOutcome(
-                    VbaRescueRestoreStatus.Failed, relative, backupPath, "ミラーのファイルへ書けませんでした。", written.Issues);
+                    VbaRescueRestoreStatus.Failed, relative, backupPath, "Graft のファイルへ書けませんでした。", written.Issues);
             }
 
             Logger?.Info(
                 "vba-rescue",
-                $"控え（{item.KindLabel} {item.At:yyyy-MM-dd HH:mm:ss}）をミラーへ戻しました" +
-                (backupPath is null ? "" : $"（戻す前のミラーの控え: {Path.GetFileName(backupPath)}）") + $": {relative}",
+                $"控え（{item.KindLabel} {item.At:yyyy-MM-dd HH:mm:ss}）を Graft のファイルへ戻しました" +
+                (backupPath is null ? "" : $"（戻す前の Graft のファイルの控え: {Path.GetFileName(backupPath)}）") + $": {relative}",
                 targetPath: full);
 
             await ClearNeedsReviewAsync(project, relative, ct).ConfigureAwait(true);

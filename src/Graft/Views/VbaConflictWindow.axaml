@@ -48,7 +48,7 @@
                      Background="{DynamicResource BgSurface}"
                      AutomationProperties.Name="衝突したモジュールの一覧"
                      views:HelpTip.Standard="Excel 側とファイル側の両方が変更されているモジュールの一覧です。選ぶと右側に差分が表示されます。"
-                     views:HelpTip.Detailed="Excel 側（VBE で編集した内容）と Graft 側（ミラーのファイル）の両方が、最後に同期したときから変わっているモジュールの一覧です。1件選ぶと、右側に Excel 側とファイル側の差分が表示されます。モジュールごとに、下のボタンで扱いを選びます。">
+                     views:HelpTip.Detailed="Excel 側（VBE で編集した内容）と Graft のファイルの両方が、最後に同期したときから変わっているモジュールの一覧です。1件選ぶと、右側に Excel 側とファイル側の差分が表示されます。モジュールごとに、下のボタンで扱いを選びます。">
                 <ListBox.Styles>
                     <Style Selector="ListBoxItem">
                         <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
@@ -107,30 +107,19 @@
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                 <!--
-                    並びは Windows の作法（肯定的な選択肢が左。AvaloniaDialogService のクラスコメント参照）に合わせる。
-                    既定（Enter）は、Excel の側を壊さない選択にする。適用・復元の後は「反映しない」（ファイルの変更を
-                    残して未反映の印を付けるだけ）、それ以外は「Excel 側を採用」（Excel は触らず、ミラーを合わせる）。
-                    「Graft 側で上書き」は Excel 側の本文を控えに残すが、Excel を置き換える操作なので既定にはしない。
-                    中止は Esc に割り当てている。
+                    並びは「実行（動詞）→やめる」。左に選択（Excel 側を採用・Graft 側で上書き・適用の取り消し）、右端にやめる側
+                    （適用・復元の後は「反映しない」、それ以外は「中止」）を置く。
+                    どちらの内容を残すかは、青く塗った既定を作らず、利用者に選ばせる。とくに「Excel 側を採用」は、
+                    置き換える前の Graft のファイルを控えに残さない（VbaSyncService の取り込みは上書きするだけ）ので、
+                    Enter で実行されないようにする。Enter はやめる側（中止／反映しない）。
                 -->
                 <Button x:Name="AdoptButton"
-                        Classes="primary"
                         Content="Excel 側を採用"
                         Command="{Binding AdoptCommand}"
                         IsVisible="{Binding CanAdoptExcel}"
-                        IsDefault="{Binding CanAdoptExcel}"
-                        views:HelpTip.Standard="Graft 側のファイルを、Excel の内容で置き換えます。"
-                        views:HelpTip.Detailed="選んでいるモジュールのファイルを、Excel 側の内容で置き換えます。Graft 側で変更した内容は失われます。解析や適用の前なら、そのモジュールへのブロックが一致しなくなることがあるので、必要に応じて解析をやり直します。"
+                        views:HelpTip.Standard="Graft のファイルを、Excel の内容で置き換えます。置き換える前の内容は控えに残りません。"
+                        views:HelpTip.Detailed="選んでいるモジュールのファイルを、Excel 側の内容で置き換えます。Graft 側で変更した内容は控えに残らず、元に戻せません。解析や適用の前なら、そのモジュールへのブロックが一致しなくなることがあるので、必要に応じて解析をやり直します。"
                         AutomationProperties.Name="Excel 側を採用" />
-                <Button x:Name="SkipButton"
-                        Classes="primary"
-                        Content="反映しない"
-                        Command="{Binding SkipCommand}"
-                        IsVisible="{Binding CanSkip}"
-                        IsDefault="{Binding CanSkip}"
-                        views:HelpTip.Standard="Excel には反映せず、ファイルの変更だけ残します。未反映の印が付きます。"
-                        views:HelpTip.Detailed="Excel 側は触らず、Graft のファイルの変更を残します。そのモジュールには未反映の印が付き、あとからプロジェクトの右クリック「Excel へ反映」で送れます。"
-                        AutomationProperties.Name="反映しない" />
                 <Button x:Name="OverwriteButton"
                         Content="Graft 側で上書き"
                         Command="{Binding OverwriteCommand}"
@@ -143,12 +132,21 @@
                         IsVisible="{Binding CanUndoApply}"
                         views:HelpTip.Standard="この適用をまるごと取り消します。Excel に反映済みの分は、取り消した後の内容に戻します。"
                         AutomationProperties.Name="この適用を取り消す" />
+                <Button x:Name="SkipButton"
+                        Content="反映しない"
+                        Command="{Binding SkipCommand}"
+                        IsVisible="{Binding CanSkip}"
+                        IsDefault="{Binding CanSkip}"
+                        views:HelpTip.Standard="Excel には反映せず、ファイルの変更だけ残します。未反映の印が付きます。"
+                        views:HelpTip.Detailed="Excel 側は触らず、Graft のファイルの変更を残します。そのモジュールには未反映の印が付き、あとからプロジェクトの右クリック「Excel へ反映」で送れます。"
+                        AutomationProperties.Name="反映しない" />
                 <Button x:Name="AbortButton"
                         Content="中止"
                         Command="{Binding AbortCommand}"
                         IsVisible="{Binding CanAbort}"
                         IsCancel="{Binding CanAbort}"
-                        views:HelpTip.Standard="何もせずに閉じます（Esc）。"
+                        IsDefault="{Binding CanAbort}"
+                        views:HelpTip.Standard="何もせずに閉じます（Enter・Esc）。"
                         AutomationProperties.Name="中止" />
             </StackPanel>
         </Grid>

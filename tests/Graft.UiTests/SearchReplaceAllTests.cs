@@ -50,7 +50,7 @@ public class SearchReplaceAllTests : IDisposable
     {
         public List<string> ConfirmMessages { get; } = new();
 
-        public Task<bool> ConfirmAsync(string title, string message)
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel)
         {
             ConfirmMessages.Add(message);
             return Task.FromResult(true);

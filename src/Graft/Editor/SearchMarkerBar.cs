@@ -102,8 +102,9 @@ public sealed class SearchMarkerBar : Control
 
         // SearchOverlay.SearchHighlightRendererと同じ色トークンを流用する（依頼B「目印の色も
         // 9テーマ分のリソースとして持たせる（SearchMatchColor系を流用してよい）」）。
-        _matchBrush = ResolveBrush("SearchMatchColor");
-        _currentBrush = ResolveBrush("SearchCurrentMatchColor");
+        // 本文の塗りは淡く、細い目印にすると見えないため、枠線の色（背景に対し3:1以上）を使う。
+        _matchBrush = ResolveBrush("SearchMatchBorderColor");
+        _currentBrush = ResolveBrush("SearchCurrentMatchBorderColor");
     }
 
     private void OnLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

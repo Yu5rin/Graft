@@ -67,12 +67,37 @@ public class DisabledReasonTipTests
             buttons.Should().NotBeEmpty(name);
             foreach (var b in buttons)
             {
+                // 未解析の間、結果への操作ボタンは出さない（理由の文言は、キー操作などで無効になる場面のために保つ）。
+                b.IsVisible.Should().BeFalse(name);
+                b.Command!.CanExecute(b.CommandParameter).Should().BeFalse(name);
                 TipText(b).Should().StartWith("先に解析してください", name);
             }
         }
         foreach (var b in Buttons(h, "失敗ブロックの修正依頼文をコピー"))
         {
             TipText(b).Should().StartWith("適用できなかったブロックがあるとき");
+        }
+    }
+
+    [AvaloniaFact(DisplayName = "適用済みのパッチを貼り直すと、見えている「適用」が無効になり、理由を出す")]
+    public async Task 適用済みは見えているボタンに理由が出る()
+    {
+        using var h = await ShellHarness.CreateAsync(withWindow: true).ConfigureAwait(true);
+        UseStandardTips();
+        await File.WriteAllTextAsync(h.ProjectPath("a.txt"), "1行目\n2行目\n").ConfigureAwait(true);
+        await h.RegisterProjectAsync().ConfigureAwait(true);
+        await h.ParseAsync("a.txt", "2行目", "2行目（変更後）").ConfigureAwait(true);
+        await ShellHarness.ExecuteAsync(h.Shell.Graft.ApplyCommand).ConfigureAwait(true);
+        await h.ParseAsync("a.txt", "2行目", "2行目（変更後）").ConfigureAwait(true);
+        await ShellHarness.WaitUntilAsync(() => Buttons(h, "適用を実行").Count > 0
+            && Buttons(h, "適用を実行").All(b => TipText(b).StartsWith("r1 で適用済み"))).ConfigureAwait(true);
+
+        foreach (var b in Buttons(h, "適用を実行"))
+        {
+            b.IsVisible.Should().BeTrue();
+            b.IsEffectivelyEnabled.Should().BeFalse();
+            ToolTip.GetShowOnDisabled(b).Should().BeTrue();
+            TipText(b).Should().StartWith("r1 で適用済みのパッチです");
         }
     }
 

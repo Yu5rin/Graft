@@ -21,6 +21,8 @@
     <Border Background="{DynamicResource BgElevated}"
             BorderBrush="{DynamicResource BorderSubtle}"
             BorderThickness="1"
+            CornerRadius="6"
+            BoxShadow="0 4 16 0 #40000000"
             Padding="8"
             AutomationProperties.Name="クイックオープン: ファイル名で検索して開く">
         <StackPanel>
@@ -68,7 +70,7 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimary}"
                                        FontSize="{DynamicResource BodyFontSize}" />
-                            <TextBlock Text="{Binding RelativePath}"
+                            <TextBlock Text="{Binding PathHint}"
                                        Margin="8,0,0,0"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextSecondary}"

@@ -55,6 +55,10 @@
             <TextBlock Text="AIとの会話の2回目以降に使う、短い依頼文でコピーします。" Classes="settingHint indented" />
             <TextBlock Text="テンプレート" Classes="sectionHeading" />
             <TextBlock Text="一覧の右の数字は、コピーされる文面の概算のトークン数です（トークンは、AIが文章を数える単位）。「ファイルを選ぶ」画面で選んだファイルの内容は含みません。" Classes="settingHint" />
+            <!-- 数える対象はプロジェクトの内容で展開した文面なので、選ぶまで全部「—」になる。理由を出す。 -->
+            <TextBlock Text="コピーに使うプロジェクトがないため、トークン数は「—」になっています。プロジェクトを登録すると表示されます。"
+                       Classes="settingHint" AutomationProperties.Name="トークン数を表示できない理由"
+                       IsVisible="{Binding SelectedProject, Converter={x:Static ObjectConverters.IsNull}}" />
         </StackPanel>
 
         <Grid Grid.Row="1" MinHeight="260" ColumnDefinitions="280,Auto,*">
@@ -95,14 +99,15 @@
                          views:HelpTip.Standard="選んだテンプレートの名前です。組み込みのテンプレートは名前を変更できません。"
                          views:HelpTip.Detailed="左で選んだテンプレートの名前です。自分で追加したテンプレートは自由に変更できます。組み込みのテンプレート（Graftが最初から用意しているもの）は読み取り専用のため変更できません。変更は、欄を離れたとき・別の項目へ移ったとき・画面を閉じるときに自動で保存します。" />
                 <!--
-                    「type: feat|fix|refactor|...」のように区切りの無い長い語は折り返せず
-                    右へはみ出すため、横方向にもスクロールできるようにする。
+                    横スクロールは出さない。横に送れるようにすると欄の幅が無限扱いになって折り返しが
+                    効かず、本文が右で切れて、横の棒が最後の行に重なっていた。区切りの無い長い語も
+                    Wrap は途中で折り返す。
                 -->
                 <TextBox Grid.Row="2" Text="{Binding Body}"
                          IsReadOnly="{Binding IsBuiltIn}" AcceptsReturn="True" TextWrapping="Wrap"
                          FontFamily="{DynamicResource CodeFontFamily}" FontSize="{DynamicResource CodeFontSize}"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          AutomationProperties.Name="テンプレート本文"
                          views:HelpTip.Standard="AIへコピーする実際の文面です。ここを編集して自分好みの依頼文にできます。"
                          views:HelpTip.Detailed="コマンドバーの「依頼文をコピー」でコピーされる実際の文面です。AIに「Graftが読み取れる決まった形式で回答してください」と伝える依頼文になっているため、大きく書き換えるとGraftが回答を正しく解析できなくなるおそれがあります。書式のコツを掴んだ上で、口調や追加の指示だけを調整することをおすすめします。組み込みのテンプレートは読み取り専用のため、書き換えたい場合は「複製」してから編集してください。変更は、欄を離れたときに自動で保存します。" />

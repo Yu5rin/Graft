@@ -54,6 +54,16 @@ public partial class EmptyStateView : UserControl
     public static readonly StyledProperty<string> ActionTextProperty =
         AvaloniaProperty.Register<EmptyStateView, string>(nameof(ActionText), string.Empty);
 
+    /// <summary>主要アクションを主ボタン（青）にする。その画面で次にすることが1つだけのときに使う。</summary>
+    public static readonly StyledProperty<bool> IsActionPrimaryProperty =
+        AvaloniaProperty.Register<EmptyStateView, bool>(nameof(IsActionPrimary));
+
+    public bool IsActionPrimary
+    {
+        get => GetValue(IsActionPrimaryProperty);
+        set => SetValue(IsActionPrimaryProperty, value);
+    }
+
     public static readonly StyledProperty<ICommand?> ActionCommandProperty =
         AvaloniaProperty.Register<EmptyStateView, ICommand?>(nameof(ActionCommand));
 

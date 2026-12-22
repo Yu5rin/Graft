@@ -142,7 +142,7 @@ public sealed partial class ShellViewModel
             {
                 new Graft.Core.Vba.VbaChoiceOption(ClosePushId, "反映してから閉じる"),
                 new Graft.Core.Vba.VbaChoiceOption(CloseAnywayId, "このまま閉じる"),
-                new Graft.Core.Vba.VbaChoiceOption(CloseCancelId, "キャンセル", IsDefault: true),
+                new Graft.Core.Vba.VbaChoiceOption(CloseCancelId, "やめる", IsDefault: true, IsCancel: true),
             });
         var choose = Graft.ProjectPane.ChooseVba;
         var choice = choose is null ? request.Default.Id : await choose(request).ConfigureAwait(true);

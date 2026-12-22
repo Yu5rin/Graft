@@ -535,7 +535,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var names = string.Join("、", unsaved.Select(Path.GetFileName));
         var proceed = await _dialogs.ConfirmAsync(
             "未保存の変更を保存します",
-            $"適用対象のファイル（{names}）に未保存の変更があります。保存してから適用を続行します。よろしいですか？")
+            $"適用対象のファイル（{names}）に未保存の変更があります。保存してから適用を続行します。よろしいですか？",
+            "保存して適用")
             .ConfigureAwait(true);
         if (!proceed) return TargetSaveOutcome.Cancelled;
 

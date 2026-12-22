@@ -116,7 +116,7 @@ public sealed partial class SettingsViewModel
         }
 
         var confirmTitle = switchingToPortable ? "data フォルダへ戻す" : "ユーザーフォルダへ移動";
-        var confirmed = await _dialogService.ConfirmAsync(confirmTitle, BuildMigrationConfirmText(target))
+        var confirmed = await _dialogService.ConfirmAsync(confirmTitle, BuildMigrationConfirmText(target), switchingToPortable ? "戻す" : "移動する")
             .ConfigureAwait(true);
         if (!confirmed) return;
 

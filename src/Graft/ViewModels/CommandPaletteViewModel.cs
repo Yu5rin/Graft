@@ -55,8 +55,11 @@ public sealed class CommandPaletteItem
     /// <summary>操作名。</summary>
     public string Title { get; }
 
-    /// <summary>分類名。各行の左に添えて表示する。</summary>
+    /// <summary>分類名。分類の先頭の行の上に、見出しとして1回だけ表示する。</summary>
     public string Category { get; }
+
+    /// <summary>この行の上に分類の見出しを出すか（直前の行と分類が違うとき）。</summary>
+    public bool ShowCategoryHeader { get; init; }
 
     /// <summary>ショートカット表記（無ければ空文字）。</summary>
     public string GestureText { get; }
@@ -227,12 +230,18 @@ public sealed class CommandPaletteViewModel : ObservableObject
                 .OrderBy(x => x.Match.Tier)
                 .ThenBy(x => x.Match.RelativePathLength)
                 .ThenBy(x => x.Descriptor.Title, StringComparer.OrdinalIgnoreCase)
-                .Select(x => x.Descriptor);
+                .Select(x => x.Descriptor)
+                // 分類の見出しが何度も出ないよう分類ごとにまとめる。分類の順は、その中で最も
+                // よく一致した操作の順（先頭の候補は変わらない）。
+                .GroupBy(d => d.Category)
+                .SelectMany(g => g);
         }
 
+        string? previousCategory = null;
         foreach (var descriptor in ordered)
         {
-            Results.Add(new CommandPaletteItem(descriptor));
+            Results.Add(new CommandPaletteItem(descriptor) { ShowCategoryHeader = descriptor.Category != previousCategory });
+            previousCategory = descriptor.Category;
         }
 
         // 実行できる項目があれば、それを初期選択にする（無効な項目が先頭に来て

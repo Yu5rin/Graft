@@ -498,21 +498,21 @@ public sealed partial class ProjectPaneViewModel : ObservableObject
         {
             var inDataDirectory = _store.IsUnderMirrorsDirectory(project.Root);
             var vbaChoice = await _dialogs.ConfirmThreeWayAsync(
-                "ミラーと同期状態の扱い",
+                "Graft のファイルと同期状態の扱い",
                 inDataDirectory
-                    ? $"このプロジェクトのミラーフォルダ（{project.Root}）と同期状態は、Graft のデータ保存先にあります。\n\n" +
-                      "・「登録だけ外す」を選ぶと、ミラーと同期状態は残ります。同じブックを後で追加し直すと、同じフォルダで三方比較のまま続けられます。\n" +
-                      "・「ミラーと同期状態も削除する」を選ぶと、ミラーフォルダはごみ箱へ送られ、同期状態は削除されます。Graft にだけ残っている未反映の編集も、ごみ箱から戻さない限り失われます。\n" +
+                    ? $"このプロジェクトの Graft のファイルのフォルダ（{project.Root}）と同期状態は、Graft のデータ保存先にあります。\n\n" +
+                      "・「登録だけ外す」を選ぶと、Graft のファイルと同期状態は残ります。同じブックを後で追加し直すと、同じフォルダと同期の記録を引き継いで続けられます。\n" +
+                      "・「Graft のファイルと同期状態も削除する」を選ぶと、Graft のファイルのフォルダはごみ箱へ送られ、同期状態は削除されます。Graft にだけ残っている未反映の編集も、ごみ箱から戻さない限り失われます。\n" +
                       "Excel のブックの中身には、どちらも何もしません。"
-                    : $"このプロジェクトのミラーフォルダ（{project.Root}）はあなたが選んだ場所にあるため、フォルダ自体は削除しません。\n\n" +
+                    : $"このプロジェクトの Graft のファイルのフォルダ（{project.Root}）はあなたが選んだ場所にあるため、フォルダ自体は削除しません。\n\n" +
                       "・「同期状態は残す」を選ぶと、同期状態（Excel との差分を見分ける記録）が残ります。同じブックを追加し直すと続けられます。\n" +
                       "・「同期状態も削除する」を選ぶと、その記録が削除されます。\n" +
                       "Excel のブックの中身には、どちらも何もしません。",
                 inDataDirectory ? "登録だけ外す" : "同期状態は残す",
-                inDataDirectory ? "ミラーと同期状態も削除する" : "同期状態も削除する").ConfigureAwait(true);
+                inDataDirectory ? "Graft のファイルと同期状態も削除する" : "同期状態も削除する").ConfigureAwait(true);
             if (vbaChoice is null)
             {
-                Logger?.Info("project-remove", "ミラーと同期状態の確認でキャンセルされたため、削除しませんでした（Id=" + project.Id + "）", targetPath: project.Root);
+                Logger?.Info("project-remove", "Graft のファイルと同期状態の確認でキャンセルされたため、削除しませんでした（Id=" + project.Id + "）", targetPath: project.Root);
                 return; // キャンセル。何も削除しない。
             }
             if (vbaChoice == false) vbaOptions = new VbaRemoveOptions(DeleteSyncState: true, DeleteMirror: inDataDirectory);
@@ -532,7 +532,7 @@ public sealed partial class ProjectPaneViewModel : ObservableObject
 
         Logger?.Info("project-remove",
             $"削除の内容が決まりました（Id={project.Id}、履歴も削除={(deleteHistory ? "はい" : "いいえ")}、" +
-            $"ミラーも削除={(vbaOptions.DeleteMirror ? "はい" : "いいえ")}、同期状態も削除={(vbaOptions.DeleteSyncState ? "はい" : "いいえ")}）",
+            $"Graft のファイルも削除={(vbaOptions.DeleteMirror ? "はい" : "いいえ")}、同期状態も削除={(vbaOptions.DeleteSyncState ? "はい" : "いいえ")}）",
             targetPath: project.Root);
 
         GraftResult<bool> result;
@@ -595,7 +595,7 @@ public sealed partial class ProjectPaneViewModel : ObservableObject
         if (result.Issues.Count == 0)
         {
             if (deleteHistory) notice += "履歴も削除しました。";
-            if (vbaOptions.DeleteMirror) notice += "ミラーをごみ箱へ送りました。";
+            if (vbaOptions.DeleteMirror) notice += "Graft のファイルをごみ箱へ送りました。";
             else if (vbaOptions.DeleteSyncState) notice += "同期状態も削除しました。";
         }
         Notify?.Invoke(notice);

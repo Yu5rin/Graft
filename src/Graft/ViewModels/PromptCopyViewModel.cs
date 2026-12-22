@@ -22,6 +22,24 @@ public sealed class PromptTemplateOptionViewModel
     public int EstimatedTokens { get; }
     public string DisplayText => $"{Template.Name}（約{EstimatedTokens}トークン）";
 
+    /// <summary>組み込みの「Graft独自形式」版の Id の前置き。</summary>
+    private const string GraftIdPrefix = "builtin-graft-";
+
+    /// <summary>組み込みの「Graft独自形式」版かどうか。</summary>
+    public bool IsGraftFormat => Template.IsBuiltIn && Template.Id.StartsWith(GraftIdPrefix, StringComparison.Ordinal);
+
+    /// <summary>同じ用途の、もう一方の形式の組み込みテンプレートの Id（対が無ければ、存在しない Id になる）。</summary>
+    public string CounterpartId => IsGraftFormat
+        ? "builtin-" + Template.Id[GraftIdPrefix.Length..]
+        : GraftIdPrefix + Template.Id["builtin-".Length..];
+
+    /// <summary>
+    /// 一覧に出す文字。形式は一覧の上の切り替えで示すので、名前の「（Graft独自形式）」は繰り返さない。
+    /// </summary>
+    public string ListText => IsGraftFormat
+        ? DisplayText.Replace("（Graft独自形式）", string.Empty, StringComparison.Ordinal)
+        : DisplayText;
+
     /// <summary>色のみに依存しないための読み上げ用テキスト（8.14）。</summary>
     public string AutomationName => DisplayText;
 }
@@ -45,6 +63,7 @@ public sealed class PromptCopyViewModel : ObservableObject
     private bool _isOpen;
     private string? _statusMessage;
     private bool _appendSelectedFiles;
+    private bool _useGraftFormat;
     private int _refreshGeneration;
 
     /// <summary>
@@ -91,6 +110,47 @@ public sealed class PromptCopyViewModel : ObservableObject
 
     /// <summary>テンプレート一覧（推定トークン数付き）。ドロップダウンを開くたびに再計算する。</summary>
     public ObservableCollection<PromptTemplateOptionViewModel> Templates { get; } = new();
+
+    /// <summary>
+    /// ドロップダウンに出す分。組み込みは用途ごとに2つの形式があり、全部を並べると似た名前が9件になって
+    /// 選びにくいので、<see cref="UseGraftFormat"/> の側だけを出す。テンプレート自体（<see cref="Templates"/>）と
+    /// 保存内容は変えない。利用者が作ったテンプレートと、対の無い組み込み（調査依頼）はどちらでも出す。
+    /// </summary>
+    public ObservableCollection<PromptTemplateOptionViewModel> VisibleTemplates { get; } = new();
+
+    /// <summary>
+    /// 一覧を「Graft独自形式」の側にするか。保存はしない（選んでいるテンプレートから決まる）。
+    /// 切り替えると、選択は同じ用途のもう一方の形式へ移す。
+    /// </summary>
+    public bool UseGraftFormat
+    {
+        get => _useGraftFormat;
+        set
+        {
+            if (!SetProperty(ref _useGraftFormat, value)) return;
+            var next = SelectedTemplate;
+            if (next is { Template.IsBuiltIn: true })
+            {
+                next = Templates.FirstOrDefault(t => t.Template.Id == next.CounterpartId) ?? next;
+            }
+            RebuildVisibleTemplates(next);
+        }
+    }
+
+    private void RebuildVisibleTemplates(PromptTemplateOptionViewModel? selection)
+    {
+        VisibleTemplates.Clear();
+        bool HasPair(PromptTemplateOptionViewModel o) => o.Template.IsBuiltIn && Templates.Any(t => t.Template.Id == o.CounterpartId);
+        // どちらの形式でも同じ並び（対のある組み込み → 対の無い組み込み → 自作）になるようにする。
+        foreach (var option in Templates
+            .Where(o => !HasPair(o) || o.IsGraftFormat == _useGraftFormat)
+            .OrderBy(o => !o.Template.IsBuiltIn ? 2 : HasPair(o) ? 0 : 1))
+        {
+            VisibleTemplates.Add(option);
+        }
+        // 一覧を空にした瞬間に ListBox が選択を null へ書き戻すので、作り直したあとで選び直す。
+        SelectedTemplate = selection;
+    }
 
     public PromptTemplateOptionViewModel? SelectedTemplate
     {
@@ -167,6 +227,7 @@ public sealed class PromptCopyViewModel : ObservableObject
         _project = project;
         _settings = settings;
         Templates.Clear();
+        VisibleTemplates.Clear();
         SelectedTemplate = null;
     }
 
@@ -264,11 +325,24 @@ public sealed class PromptCopyViewModel : ObservableObject
         Templates.Clear();
         foreach (var option in options) Templates.Add(option);
 
+        // 選び直しの前に控える（下の Clear で ListBox が選択を null へ書き戻すことがある）。
+        var currentId = previousId;
+
         // 4.8.1: 直近1時間以内にコピー済みなら継続用（短縮版）を既定表示にする。
         // keepSelection のときは、利用者が選んでいるテンプレートをそのまま残す。
-        SelectedTemplate = (previousId is null ? null : Templates.FirstOrDefault(t => t.Template.Id == previousId))
+        var selection = (currentId is null ? null : Templates.FirstOrDefault(t => t.Template.Id == currentId))
             ?? Templates.FirstOrDefault(t => t.Template.IsContinuation == useContinuation)
             ?? Templates.FirstOrDefault();
+        // 対の無いテンプレート（自作・調査依頼）を選んでいるときは、形式の切り替えを変えない。
+        if (selection is { Template.IsBuiltIn: true } && Templates.Any(t => t.Template.Id == selection.CounterpartId))
+        {
+            SetProperty(ref _useGraftFormat, selection.IsGraftFormat, nameof(UseGraftFormat));
+        }
+        else if (!keepSelection)
+        {
+            SetProperty(ref _useGraftFormat, false, nameof(UseGraftFormat));
+        }
+        RebuildVisibleTemplates(selection);
 
         // Excel から最新を取り込めなかった（接続できない・衝突を中止した）ときは、古い本文で依頼文を組み立てたことを伝える。
         if (vbaWarning is not null) StatusMessage = vbaWarning;

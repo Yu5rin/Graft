@@ -135,7 +135,7 @@ public class DiffTabCloseReturnTests : IDisposable
     /// <summary>確認ダイアログを常に許諾するIDialogService（保存確認は今回のシナリオでは発生しない）。</summary>
     private sealed class NullDialogService : IDialogService
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(true);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(true);
 
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
             => Task.FromResult((bool?)true);

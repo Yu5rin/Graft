@@ -177,10 +177,20 @@ public class WorkbookInfoSheetViewScreenshotTests : IDisposable
 
         await ShellHarness.ExecuteAsync(context.PreviewCommand).ConfigureAwait(true);
         window.SelectPreviewTab();
-        await Task.Delay(150).ConfigureAwait(true);
+        // タブを開くと組み立てが後から走るので、並ぶまで待つ。欄は名前で指定する。「中身が表示欄の2倍を超える」
+        // で探すと、日本語フォントの無い CI は行が低く、条件に届かずに見つからなかった。
+        ScrollViewer? scroller = null;
+        await ShellHarness.WaitUntilAsync(() =>
+        {
+            window.UpdateLayout();
+            scroller = context.IsScanning ? null : window.GetVisualDescendants().OfType<ListBox>()
+                .Single(l => Avalonia.Automation.AutomationProperties.GetName(l) == "出力プレビュー")
+                .GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(v => v.Extent.Height > v.Viewport.Height);
+            return scroller is not null;
+        }, timeoutMs: 20000).ConfigureAwait(true);
         // シートの値の節まで、プレビューをスクロールする（先頭は前提・構成で、値の節は下にある）。
-        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.Extent.Height > s.Viewport.Height * 2).OrderByDescending(s => s.Extent.Height).First();
-        scroller.Offset = new Vector(0, 560);
+        scroller.Should().NotBeNull("プレビューの組み立てが終われば、長いプレビューが並ぶ");
+        scroller!.Offset = new Vector(0, 560);
         await Task.Delay(150).ConfigureAwait(true);
         Dispatcher.UIThread.RunJobs();
         Save(window, "sheet-preview.png");

@@ -51,6 +51,8 @@ public sealed partial class MainViewModel
 
         if (e.PropertyName is not (nameof(State) or nameof(StatusSummaryText) or nameof(CurrentProjectName)
             or nameof(HasAlreadyAppliedNotice))) return;
+        OnPropertyChanged(nameof(HasAnalysisResult));
+        OnPropertyChanged(nameof(HasFailedBlocks));
         OnPropertyChanged(nameof(NeedAnalysisReason));
         OnPropertyChanged(nameof(ApplyDisabledReason));
         OnPropertyChanged(nameof(RecoveryDisabledReason));

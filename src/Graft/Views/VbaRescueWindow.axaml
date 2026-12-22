@@ -116,8 +116,8 @@
                          SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
                          Background="{DynamicResource BgSurface}"
                          AutomationProperties.Name="控えの一覧"
-                         views:HelpTip.Standard="Excel 側が上書きされる前の本文の控えの一覧です。選ぶと右側に、現在のミラーとの差分が表示されます。"
-                         views:HelpTip.Detailed="「Excel へ反映」のたびに、上書きされる前の Excel 側の本文が控えとして残ります（前回と同じ内容なら増やしません）。モジュールごとに新しい順に並びます。「反映前の自動控え」は反映の直前、「上書き前」は衝突で Graft 側で上書きした直前や書き戻しに失敗したとき、「戻す前のミラー」は控えをミラーへ戻す直前のミラーの内容です。">
+                         views:HelpTip.Standard="Excel 側が上書きされる前の本文の控えの一覧です。選ぶと右側に、現在の Graft のファイルとの差分が表示されます。"
+                         views:HelpTip.Detailed="「Excel へ反映」のたびに、上書きされる前の Excel 側の本文が控えとして残ります（前回と同じ内容なら増やしません）。モジュールごとに新しい順に並びます。「反映前の自動控え」は反映の直前、「上書き前」は衝突で Graft 側で上書きした直前や書き戻しに失敗したとき、「戻す前の Graft のファイル」は控えを Graft のファイルへ戻す直前の Graft のファイルの内容です。">
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem">
                             <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
@@ -177,7 +177,7 @@
                            Foreground="{DynamicResource TextSecondary}" />
                 <views:DiffView Grid.Row="1"
                                 DataContext="{Binding Diff}"
-                                AutomationProperties.Name="控えと現在のミラーの差分" />
+                                AutomationProperties.Name="控えと現在の Graft のファイルの差分" />
             </Grid>
         </Grid>
 
@@ -212,11 +212,11 @@
                     IsVisible="{Binding ShowModules}"
                     Classes.primary="{Binding !ShowPushNow}"
                     IsDefault="{Binding !ShowPushNow}"
-                    Content="ミラーへ戻す"
+                    Content="Graft のファイルへ戻す"
                     Command="{Binding RestoreCommand}"
-                    views:HelpTip.Standard="選んだ控えの内容を、Graft のファイル（ミラー）へ書きます。Excel にはまだ書きません。"
-                    views:HelpTip.Detailed="選んだ控えの内容で、ミラーのファイルを置き換えます。いまのミラーの内容は「戻す前のミラー」として控えに残ります。Excel にはまだ書かず、履歴にも記録されません。Excel に送るには、あとで「Excel へ反映」を押します。"
-                    AutomationProperties.Name="ミラーへ戻す" />
+                    views:HelpTip.Standard="選んだ控えの内容を、Graft のファイルへ書きます。Excel にはまだ書きません。"
+                    views:HelpTip.Detailed="選んだ控えの内容で、Graft のファイルを置き換えます。いまの Graft のファイルの内容は「戻す前の Graft のファイル」として控えに残ります。Excel にはまだ書かず、履歴にも記録されません。Excel に送るには、あとで「Excel へ反映」を押します。"
+                    AutomationProperties.Name="Graft のファイルへ戻す" />
             <!--
                 ブックの控えの操作。ブック全体が元に戻る強い操作なので、どれも既定（Enter）にしない（確認ダイアログの既定は「やめる」）。
             -->

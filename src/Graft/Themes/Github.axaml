@@ -85,6 +85,16 @@
     <Color x:Key="TextDisabledColor">#6F767E</Color>
     <SolidColorBrush x:Key="TextDisabled" Color="{StaticResource TextDisabledColor}" />
 
+    <!-- 入力欄の案内文字（透かし）とエディタの行番号。無効の色（TextDisabled）は「押せない」ことを示す
+         薄さで、読ませる文字には使えないため分けた（背景面3種に対し4.5:1以上。実測はEditorColorContrastTests）。 -->
+    <Color x:Key="TextPlaceholderColor">#656B73</Color>
+    <SolidColorBrush x:Key="TextPlaceholder" Color="{StaticResource TextPlaceholderColor}" />
+
+    <!-- 折りたたみマーカーの枠と線。本文の色だと枠がコードより目立つため薄くする（非テキストの基準3:1以上）。
+         ホバー中は本文の色（Themes/Editor.axaml）。 -->
+    <Color x:Key="FoldingMarkerColor">#84888D</Color>
+    <SolidColorBrush x:Key="FoldingMarker" Color="{StaticResource FoldingMarkerColor}" />
+
     <!-- ========== アクセント（1色のみ） ========== -->
     <Color x:Key="AccentColor">#0969DA</Color>
     <SolidColorBrush x:Key="Accent" Color="{StaticResource AccentColor}" />
@@ -182,10 +192,10 @@
     <Color x:Key="GutterDelColor">#D73A49</Color>
     <SolidColorBrush x:Key="GutterDel" Color="{StaticResource GutterDelColor}" />
 
-    <Color x:Key="EditorCurrentLineColor">#FFFFFF</Color>
+    <Color x:Key="EditorCurrentLineColor">#E2E6EB</Color>
     <SolidColorBrush x:Key="EditorCurrentLine" Color="{StaticResource EditorCurrentLineColor}" />
 
-    <Color x:Key="EditorSelectionColor">#DDF4FF</Color>
+    <Color x:Key="EditorSelectionColor">#BBD6F5</Color>
     <SolidColorBrush x:Key="EditorSelection" Color="{StaticResource EditorSelectionColor}" />
 
     <!-- ========== インデントガイド（縦線、検討書「インデントガイド（縦線）」・第2波） ========== -->
@@ -199,19 +209,17 @@
     <SolidColorBrush x:Key="IndentGuideHover" Color="{StaticResource IndentGuideHoverColor}" />
 
 
-    <!-- ========== 検索ハイライト（Ctrl+F、依頼「検索ハイライト機能」A） ==========
-         色の選定方法・実測コントラスト比の一覧はDark.axaml冒頭の同見出しのコメントを参照
-         （9テーマ共通の算出方法のため、詳細な説明はそちらに集約している）。
-         このテーマでの実測: 全ヒット塗りvs本文=4.61:1・vs背景=3.42:1、
-         現在ヒット塗りvs本文=4.6:1・vs背景=3.43:1（いずれも4.5:1以上）。 -->
+    <!-- ========== 検索ハイライト（Ctrl+F） ==========
+         塗りは文字の色を殺さないよう淡くし、見つけやすさは枠線（背景に対し3:1以上）が担う。
+         選定方法はDark.axamlの同じ見出し、実測はEditorColorContrastTestsを参照。 -->
 
-    <Color x:Key="SearchMatchColor">#A78727</Color>
+    <Color x:Key="SearchMatchColor">#F7D86F</Color>
     <SolidColorBrush x:Key="SearchMatch" Color="{StaticResource SearchMatchColor}" />
 
     <Color x:Key="SearchMatchBorderColor">#745908</Color>
     <SolidColorBrush x:Key="SearchMatchBorder" Color="{StaticResource SearchMatchBorderColor}" />
 
-    <Color x:Key="SearchCurrentMatchColor">#D76E11</Color>
+    <Color x:Key="SearchCurrentMatchColor">#FAC89D</Color>
     <SolidColorBrush x:Key="SearchCurrentMatch" Color="{StaticResource SearchCurrentMatchColor}" />
 
     <Color x:Key="SearchCurrentMatchBorderColor">#753803</Color>

@@ -71,8 +71,9 @@ public class UiPolishTests
         editor.Bounds.Height.Should().BeGreaterThan(220);
         BoundsIn(editor, view).Bottom.Should().BeLessThanOrEqualTo(view.Bounds.Height);
 
-        h.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "DiffCloseButton")
-            .IsEffectivelyVisible.Should().BeTrue("閉じる「×」は差分が無くても使える");
+        h.Window!.GetVisualDescendants().OfType<Button>()
+            .Where(b => Avalonia.Automation.AutomationProperties.GetName(b) == "タブを閉じる")
+            .Should().Contain(b => b.IsEffectivelyVisible, "差分が無くてもタブの「×」で閉じられる");
     }
 
     [AvaloniaFact(DisplayName = "解析直後の同じエラー文は2か所に出さず、書き換えた後の再判定の結果は全文を知らせる")]
@@ -86,7 +87,7 @@ public class UiPolishTests
 
         var full = edit.ResultSummary;
         h.Shell.Graft.Blocks[0].IssueText.Should().Contain(full, "一覧の行は全文を出し続ける");
-        Shown().Should().StartWith("E101").And.NotBe(full);
+        Shown().Should().Contain("[E101]").And.NotBe(full);
 
         edit.SearchText = "    return a + b";
         await ShellHarness.WaitUntilAsync(() => edit.IsMatchSuccessful);
@@ -97,7 +98,7 @@ public class UiPolishTests
         Shown().Should().Be("SEARCH部が空です");
 
         edit.SearchText = "やはり無い行";
-        await ShellHarness.WaitUntilAsync(() => edit.ResultSummary.StartsWith("E101", StringComparison.Ordinal));
+        await ShellHarness.WaitUntilAsync(() => edit.ResultSummary.Contains("[E101]", StringComparison.Ordinal));
         Shown().Should().Be(edit.ResultSummary, "書き換えた後は、同じエラーでも判定し直した結果として出す");
     }
 
@@ -112,13 +113,23 @@ public class UiPolishTests
     }
 
     [AvaloniaTheory(DisplayName = "接ぎ木パネルをたたんでも、見出しのボタンが枠まで収まる")]
-    [InlineData(1280, false)]
-    [InlineData(960, false)]
-    [InlineData(1280, true)]
-    [InlineData(960, true)]
-    public async Task たたんでもボタンが切れない(int width, bool placeRight)
+    [InlineData(1280, false, false)]
+    [InlineData(960, false, false)]
+    [InlineData(1280, true, false)]
+    [InlineData(960, true, false)]
+    [InlineData(1280, false, true)]
+    [InlineData(960, false, true)]
+    [InlineData(960, true, true)]
+    public async Task たたんでもボタンが切れない(int width, bool placeRight, bool failing)
     {
         using var h = await ParseAsync("    return a + b");
+        if (failing)
+        {
+            // 失敗ブロックも混ぜて「修正依頼文をコピー」も出た状態（ボタンが一番多い状態）にする。
+            h.Clipboard.Text += ShellHarness.BuildPatch("src/calc.py", "存在しない行", "x");
+            await ShellHarness.ExecuteAsync(h.Shell.Graft.PasteAndParseCommand);
+        }
+
         h.Window!.Width = width;
         if (placeRight) h.Shell.GraftPanelPlacement = GraftPanelPlacementKind.Right;
         h.Shell.IsGraftPanelOpen = false;
@@ -127,13 +138,15 @@ public class UiPolishTests
         var grid = h.Window.GetControl<Grid>("EditorAreaGrid");
         var panel = h.Window.GetVisualDescendants().OfType<GraftPanel>().Single();
         var buttons = panel.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
-        buttons.Should().HaveCountGreaterThanOrEqualTo(7);
+        buttons.Should().HaveCountGreaterThanOrEqualTo(failing ? 7 : 6);
         foreach (var button in buttons)
         {
             BoundsIn(button, grid).Bottom.Should().BeLessThanOrEqualTo(grid.Bounds.Height,
                 $"「{Avalonia.Automation.AutomationProperties.GetName(button)}」の下の枠が切れてはならない");
         }
-        grid.RowDefinitions[2].ActualHeight.Should().BeLessThanOrEqualTo(40, "帯は見出しの分だけ");
+        // 失敗があって幅が足りないときは見出しが2段になる（GraftHeaderPanel）。
+        var limit = failing && width < 1280 ? 80 : 40;
+        grid.RowDefinitions[2].ActualHeight.Should().BeLessThanOrEqualTo(limit, "帯は見出しの分だけ");
     }
 
     [AvaloniaFact(DisplayName = "接ぎ木パネルの行のエラー文は、全テーマで通常・選択・hover の背景に対して4.5:1以上")]
@@ -148,7 +161,7 @@ public class UiPolishTests
             ThemeManager.SetTheme(theme);
             Settle(h.Window!);
             var text = panel.GetVisualDescendants().OfType<TextBlock>()
-                .Single(t => t.Text?.StartsWith("E101", StringComparison.Ordinal) == true);
+                .Single(t => t.Text?.Contains("[E101]", StringComparison.Ordinal) == true);
             var fg = ((ISolidColorBrush)text.Foreground!).Color;
             fg.R.Should().BeGreaterThan(fg.G, "失敗を表す赤みを保つ").And.BeGreaterThan(fg.B);
 

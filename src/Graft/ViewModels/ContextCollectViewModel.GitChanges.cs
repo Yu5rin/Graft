@@ -141,7 +141,8 @@ public sealed partial class ContextCollectViewModel
         var modeWillChange = previousMode is ContextMode.TreeOnly or ContextMode.ChangedSince;
         var confirmed = await _dialogs.ConfirmAsync(
             "gitの変更ファイルだけを選ぶ",
-            BuildGitChangedConfirmMessage(selection, modeWillChange, previousMode)).ConfigureAwait(true);
+            BuildGitChangedConfirmMessage(selection, modeWillChange, previousMode),
+            "この内容で選ぶ").ConfigureAwait(true);
         if (!confirmed)
         {
             StatusMessage = "取り消しました。選択は変えていません。";

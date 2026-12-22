@@ -217,12 +217,8 @@
                             <TextBlock Text="{Binding LineNumber}" Width="34"
                                        Foreground="{DynamicResource TextSecondary}"
                                        FontSize="{DynamicResource CaptionFontSize}" />
-                            <TextBlock Text="{Binding Before}" Foreground="{DynamicResource TextSecondary}"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Match}" Foreground="{DynamicResource TextPrimary}"
-                                       Background="{DynamicResource BgSelected}" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding After}" Foreground="{DynamicResource TextSecondary}"
-                                       TextTrimming="CharacterEllipsis" />
+                            <local:SearchLineTextBlock Segments="{Binding Segments}"
+                                                       Foreground="{DynamicResource TextSecondary}" />
                         </StackPanel>
                     </Border>
                 </DataTemplate>

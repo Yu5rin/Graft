@@ -82,18 +82,60 @@ public partial class DiffView : UserControl
         };
         PropertyChanged += (_, e) =>
         {
-            if (e.Property == BoundsProperty) UpdateHorizontalScroll();
+            if (e.Property != BoundsProperty) return;
+            UpdateNarrow();
+            UpdateHorizontalScroll();
         };
+        // 直し画面の高さは、器の実寸と中身の最小の高さの両方で決まる。どちらもレイアウトの後でしか分からない。
+        InlineEditScroll.LayoutUpdated += (_, _) => UpdateInlineEditHeight();
         DataContextChanged += (_, _) =>
         {
             if (_observed is not null) _observed.PropertyChanged -= OnViewModelPropertyChanged;
             _observed = DataContext as DiffViewModel;
             if (_observed is not null) _observed.PropertyChanged += OnViewModelPropertyChanged;
+            UpdateNarrow();
             UpdateHorizontalScroll();
         };
     }
 
     private DiffViewModel? _observed;
+
+    // これより狭いと、並列表示では片側の本文が数十文字も入らない（行番号40px＋余白を引いて約230px未満）。
+    private const double NarrowWidth = 560;
+
+    private void UpdateNarrow()
+    {
+        if (Bounds.Width <= 0) return; // 非表示の間（幅0）は前の状態を保つ。
+        var narrow = Bounds.Width < NarrowWidth;
+        Classes.Set("narrow", narrow);
+        if (_observed is not null) _observed.IsNarrow = narrow;
+    }
+
+    /// <summary>
+    /// 直し画面（InlineEditList）の高さを決める。差分が無く1件だけなら、器の高さいっぱいに伸ばす
+    /// （ただし中身の最小の高さは下回らない。下回る分は器がスクロールする）。差分と並ぶときは、
+    /// 差分の欄が潰れないよう器の高さを全体の6割までにする。
+    /// </summary>
+    private void UpdateInlineEditHeight()
+    {
+        if (DataContext is not DiffViewModel vm) return;
+
+        var max = vm.HasDiffLines ? Math.Max(120, Bounds.Height * 0.6) : double.PositiveInfinity;
+        if (!InlineEditScroll.MaxHeight.Equals(max)) InlineEditScroll.MaxHeight = max;
+
+        var height = double.NaN;
+        if (vm.FillsWithInlineEdit && InlineEditScroll.Bounds.Height > 0
+            && Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(InlineEditList)
+                .OfType<InlineEditPanel>().FirstOrDefault() is { } panel)
+        {
+            height = Math.Max(InlineEditScroll.Bounds.Height, panel.MinimumFillHeight);
+        }
+
+        if (double.IsNaN(height) ? !double.IsNaN(InlineEditList.Height) : !(Math.Abs(InlineEditList.Height - height) <= 0.5))
+        {
+            InlineEditList.Height = height;
+        }
+    }
 
     // 右クリックした差分の行（VBE でこの行を開く用）。行の上でなければ null（1 行目として扱う）。
     private DiffLineViewModel? _contextRow;
@@ -131,7 +173,7 @@ public partial class DiffView : UserControl
         {
             case nameof(DiffViewModel.MaxLineCells):
             case nameof(DiffViewModel.WordWrap):
-            case nameof(DiffViewModel.IsSideBySide):
+            case nameof(DiffViewModel.EffectiveSideBySide):
             case nameof(DiffViewModel.CodeFontSize):
             case nameof(DiffViewModel.ShowLineNumbers):
                 UpdateHorizontalScroll();
@@ -164,8 +206,8 @@ public partial class DiffView : UserControl
             return;
         }
 
-        var columns = vm.IsSideBySide ? 2 : 1;
-        var numberColumns = !vm.ShowLineNumbers ? 0 : vm.IsSideBySide ? 1 : 2;
+        var columns = vm.EffectiveSideBySide ? 2 : 1;
+        var numberColumns = !vm.ShowLineNumbers ? 0 : vm.EffectiveSideBySide || vm.IsNarrow ? 1 : 2;
         var fixedWidth = numberColumns * LineNumberWidth + CellFixedWidthWithoutNumbers;
         var viewport = Math.Max(0, Bounds.Width / columns - fixedWidth);
         var contentWidth = vm.MaxLineCells * MeasureCellWidth(vm.CodeFontSize) + 16;

@@ -48,6 +48,10 @@
 
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="Transparent" />
 
+            <!--
+                指示文と追記の欄は、高さの上限を付けずに中身の分だけ伸ばす。上限を付けると、欄の中・
+                編集側・タブ全体の3重の縦スクロールになり、どれが動くのか分からなかった。
+            -->
             <ScrollViewer x:Name="EditorPane" Grid.Column="2" Margin="8,0,0,0" VerticalScrollBarVisibility="Auto"
                           DataContext="{Binding SelectedFocus}"
                           IsVisible="{Binding Converter={x:Static views:Converters.NotNull}}">
@@ -58,6 +62,9 @@
                                IsVisible="{Binding Problem, Converter={x:Static views:Converters.NotNull}}"
                                AutomationProperties.Name="観点を保存できない理由"
                                AutomationProperties.LiveSetting="Assertive" />
+                    <!-- 案内文（Watermark）は値が入ると消えるので、何の欄かは上の見出しで示す。 -->
+                    <TextBlock Text="名前（チップに出る短い名前）" FontSize="{DynamicResource CaptionFontSize}"
+                               Foreground="{DynamicResource TextSecondary}" />
                     <TextBox Text="{Binding Name}" IsReadOnly="{Binding !IsEditable}"
                              Watermark="観点の名前（チップに出る短い名前）"
                              AutomationProperties.Name="観点の名前"
@@ -76,6 +83,8 @@
                                   views:HelpTip.Detailed="チップを並べるときの見出し（きれいに・正しく・品質・デザイン・VBA・自分用）を選びます。見出しの並び順が、そのまま依頼文に観点を並べるときの優先順位になります。「VBA」は VBA プロジェクトのときだけ表示される見出しで、下の「VBA プロジェクトのときだけ出す」にチェックを入れた観点でだけ選べます。" />
                     </Grid>
 
+                    <TextBlock Text="一言の説明（チップの吹き出し）" FontSize="{DynamicResource CaptionFontSize}"
+                               Foreground="{DynamicResource TextSecondary}" />
                     <TextBox Text="{Binding Tooltip}" IsReadOnly="{Binding !IsEditable}"
                              Watermark="一言の説明（マウスを乗せたときに出る文）"
                              AutomationProperties.Name="観点のツールチップ"
@@ -85,7 +94,7 @@
                     <TextBlock Text="指示文（AIへ渡す文）" FontSize="{DynamicResource CaptionFontSize}"
                                Foreground="{DynamicResource TextSecondary}" />
                     <TextBox Text="{Binding Body}" IsReadOnly="{Binding !IsEditable}"
-                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="150" MaxHeight="260"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="150"
                              FontFamily="{DynamicResource CodeFontFamily}" FontSize="{DynamicResource CodeFontSize}"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              AutomationProperties.Name="観点の指示文"
@@ -100,7 +109,7 @@
                     <TextBlock Text="VBA プロジェクトのときだけ足す追記（箇条書き）" FontSize="{DynamicResource CaptionFontSize}"
                                Foreground="{DynamicResource TextSecondary}" />
                     <TextBox Text="{Binding VbaAddendum}" IsReadOnly="{Binding !IsEditable}"
-                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"
                              FontFamily="{DynamicResource CodeFontFamily}" FontSize="{DynamicResource CodeFontSize}"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              AutomationProperties.Name="観点のVBA追記"
