@@ -71,8 +71,9 @@ public class UiPolishTests
         editor.Bounds.Height.Should().BeGreaterThan(220);
         BoundsIn(editor, view).Bottom.Should().BeLessThanOrEqualTo(view.Bounds.Height);
 
-        h.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "DiffCloseButton")
-            .IsEffectivelyVisible.Should().BeTrue("閉じる「×」は差分が無くても使える");
+        h.Window!.GetVisualDescendants().OfType<Button>()
+            .Where(b => Avalonia.Automation.AutomationProperties.GetName(b) == "タブを閉じる")
+            .Should().Contain(b => b.IsEffectivelyVisible, "差分が無くてもタブの「×」で閉じられる");
     }
 
     [AvaloniaFact(DisplayName = "解析直後の同じエラー文は2か所に出さず、書き換えた後の再判定の結果は全文を知らせる")]

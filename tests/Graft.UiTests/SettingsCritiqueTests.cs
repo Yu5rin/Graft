@@ -179,7 +179,7 @@ public sealed class SettingsCritiqueTests : IDisposable
 
     private sealed class NoDialogs : IDialogService
     {
-        public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(false);
+        public Task<bool> ConfirmAsync(string title, string message, string actionLabel) => Task.FromResult(false);
         public Task<bool> ConfirmDestructiveAsync(string title, string message, string actionLabel) => Task.FromResult(false);
         public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel) => Task.FromResult<bool?>(null);
         public Task<string?> PromptAsync(string title, string message, string? initial = null) => Task.FromResult(initial);

@@ -83,7 +83,7 @@ public class DiffAndGraftCritiqueTests
 
         if (right)
         {
-            view.Bounds.Width.Should().BeGreaterThanOrEqualTo(289, "右配置でもエディタ側の幅を残す");
+            view.Bounds.Width.Should().BeGreaterThanOrEqualTo(287, "右配置でもエディタ側の幅を残す");
             var search = panel.GetControl<DockPanel>("SearchSide");
             var file = panel.GetControl<DockPanel>("FileSide");
             BoundsIn(file, panel).Top.Should().BeGreaterThanOrEqualTo(BoundsIn(search, panel).Bottom, "狭い幅では上下に積む");

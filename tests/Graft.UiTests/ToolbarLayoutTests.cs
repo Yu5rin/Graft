@@ -20,7 +20,7 @@ public class ToolbarLayoutTests
     private static Rect BoundsIn(Control control, Visual root)
         => new(control.TranslatePoint(new Point(0, 0), root) ?? default, control.Bounds.Size);
 
-    [AvaloniaFact(DisplayName = "ツールバーは左から ファイルを選ぶ → 依頼文をコピー → 貼り付けて解析 → キュー の順で、履歴・設定・？は右端にある")]
+    [AvaloniaFact(DisplayName = "ツールバーは左から ファイルを選ぶ → 依頼文をコピー → 貼り付けて解析 → キュー の順で、設定・？は右端にある")]
     public async Task ツールバーは作業の流れで並ぶ()
     {
         using var harness = await ShellHarness.CreateAsync(withWindow: true).ConfigureAwait(true);
@@ -31,12 +31,11 @@ public class ToolbarLayoutTests
         var lefts = names.Select(n => BoundsIn(window.GetControl<Button>(n), window).Left).ToList();
         lefts.Should().BeInAscendingOrder("ツールバーの並びは作業の流れ（渡す → 受け取る）");
 
-        var history = BoundsIn(window.GetControl<Button>("HistoryButton"), window);
+        window.FindControl<Button>("HistoryButton").Should().BeNull("履歴の入口はサイドバーに一本化した");
         var settings = BoundsIn(window.GetControl<Button>("SettingsButton"), window);
         var help = BoundsIn(window.GetControl<Button>("ShortcutsButton"), window);
-        history.Left.Should().BeGreaterThan(lefts[^1], "履歴は作業の流れの外にあり、右端グループにある");
-        settings.Left.Should().BeGreaterThan(history.Left);
-        help.Left.Should().BeGreaterThan(settings.Left, "並びは 履歴・設定・？");
+        settings.Left.Should().BeGreaterThan(lefts[^1], "設定は作業の流れの外にあり、右端グループにある");
+        help.Left.Should().BeGreaterThan(settings.Left, "並びは 設定・？");
 
         window.GetControl<Button>("ContextButton").Content.Should().Be("ファイルを選ぶ");
         window.GetControl<Button>("PromptButton").Content.Should().Be("依頼文をコピー");
@@ -140,8 +139,8 @@ public class ToolbarLayoutTests
 
             // 最小幅でも、作業の流れのボタンは右端グループと重ならない。
             var queueRight = BoundsIn(narrow.GetControl<Button>("QueueButton"), narrow).Right;
-            var historyLeft = BoundsIn(narrow.GetControl<Button>("HistoryButton"), narrow).Left;
-            queueRight.Should().BeLessThanOrEqualTo(historyLeft);
+            var settingsLeft = BoundsIn(narrow.GetControl<Button>("SettingsButton"), narrow).Left;
+            queueRight.Should().BeLessThanOrEqualTo(settingsLeft);
         }
         finally
         {
