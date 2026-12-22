@@ -30,6 +30,11 @@ public class HelpTipTests : IDisposable
         // 表示したウィンドウを後始末する（ShownWindowTracker参照。閉じ忘れると
         // 「Unable to locate 'Avalonia.Platform.IFontManagerImpl'」がCIで不定期に出る）。
         _windows.Dispose();
+
+        // 詳しさはアプリ全体の静的な状態。「オフ」のまま次のテストへ持ち越すと、ボタンの説明を
+        // 見るテストが空の説明を受け取って失敗する（CIで実際に、順序しだいで起きた）。
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) HelpTip.SetLevel(TooltipDetailLevel.Standard);
+        else Avalonia.Threading.Dispatcher.UIThread.Invoke(() => HelpTip.SetLevel(TooltipDetailLevel.Standard));
         GC.SuppressFinalize(this);
     }
 
