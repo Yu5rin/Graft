@@ -554,6 +554,14 @@ public sealed class VbaSyncService
             }
         }
 
+        // 「Excel 側を採用」で置き換える Graft のファイルは、書き換える前にまとめて控える。1 つでも控えられなければ何も
+        // 書き換えない（失敗として返せば、どの呼び出し元も利用者に伝える）。
+        if (adopt is not null)
+        {
+            var failure = await KeepAdoptedMirrorCopiesAsync(project, work, pullPaths, ribbon, ribbonPulls, adopt).ConfigureAwait(true);
+            if (failure is not null) return new PullStep(GraftResult<VbaPullResult>.Fail(failure), null);
+        }
+
         var before = work?.State ?? ribbon!.State;
         var state = before;
         var pulled = new List<string>();
@@ -653,6 +661,45 @@ public sealed class VbaSyncService
                 },
                 issues),
             null);
+    }
+
+    /// <summary>
+    /// 「Excel 側を採用」で置き換わる Graft のファイルを <c>.rescue/</c> へ控える。モジュールは「Excel 側の控えを見る」から
+    /// 戻せる <see cref="VbaRescueKind.Mirror"/> の控え、リボンは一覧に出さないファイルの写し（モジュールではないため）。
+    /// 控えられなかったときは、その問題を返す。
+    /// </summary>
+    private async Task<GraftIssue?> KeepAdoptedMirrorCopiesAsync(
+        Project project, Work? work, IReadOnlyList<string> pullPaths,
+        VbaRibbonWork? ribbon, IReadOnlyList<VbaRibbonSyncItem> ribbonPulls, HashSet<string> adopt)
+    {
+        GraftIssue Failed(string path, string? reason) => GraftIssue.Of(
+            ErrorCode.E816,
+            $"{path}: 置き換える前の Graft のファイルを控えに保存できなかったため、取り込みませんでした。{reason} 控えの保存先: {Rescue.DirectoryOf(project)}",
+            path: path);
+
+        foreach (var path in pullPaths.Where(adopt.Contains))
+        {
+            if (work is null || !work.MirrorTexts.TryGetValue(path, out var mirror) || !work.Excel.TryGetValue(path, out var excel))
+            {
+                continue;
+            }
+
+            if (string.Equals(VbaTextNormalizer.Hash(mirror), VbaTextNormalizer.Hash(excel.Code), StringComparison.Ordinal)) continue;
+
+            var module = work.Plan.Modules.First(m => string.Equals(m.RelativePath, path, StringComparison.OrdinalIgnoreCase));
+            var saved = await Rescue.SaveAsync(project, module.Component, mirror, VbaRescueKind.Mirror).ConfigureAwait(true);
+            if (saved.Status == VbaRescueSaveStatus.Failed) return Failed(path, saved.Failure);
+        }
+
+        foreach (var item in ribbonPulls.Where(i => adopt.Contains(i.MirrorPath)))
+        {
+            if (!ribbon!.Mirror.TryGetValue(item.Format, out var entry) || !File.Exists(entry.FullPath)) continue;
+
+            var saved = await Rescue.SaveRibbonCopyAsync(project, entry.FullPath).ConfigureAwait(true);
+            if (saved.Status == VbaRescueSaveStatus.Failed) return Failed(item.MirrorPath, saved.Failure);
+        }
+
+        return null;
     }
 
     /// <summary>

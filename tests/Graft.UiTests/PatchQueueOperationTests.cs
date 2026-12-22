@@ -77,6 +77,7 @@ public class PatchQueueOperationTests
         await ShellHarness.ExecuteAsync(h.Shell.Graft.Queue.ClearCommand).ConfigureAwait(true);
         await WaitForSavedCountAsync(h, 0).ConfigureAwait(true);
         (await ReloadFromDiskAsync(h).ConfigureAwait(true)).Should().BeEmpty("空にした時点で保存されている");
+        h.Dialogs.Destructives.Should().Contain("キューを空にする", "戻せないので、Enter では実行されない確認を使う");
     }
 
     [AvaloniaFact(DisplayName = "キューの項目は積んだときのプロジェクトを覚え、保存して読み直しても残る")]

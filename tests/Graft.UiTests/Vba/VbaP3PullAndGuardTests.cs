@@ -77,6 +77,24 @@ public class VbaP3PullAndGuardTests
         r.Mirror(Module1).Should().Contain("excel side").And.NotContain("graft side");
         r.Graft.Blocks.Should().ContainSingle().Which.Plan.CanApply.Should().BeTrue();
         r.Graft.Notice.Text.Should().Be("Excel 側の変更を取り込みました");
+        r.RescueTexts().Should().ContainSingle().Which.Should().Contain("graft side", "置き換えた Graft 側の内容は控えに残る");
+    }
+
+    [AvaloniaFact(DisplayName = "解析前の衝突: 「Excel 側を採用」でも、Graft のファイルを控えられないときは置き換えない")]
+    public async Task 控えられないときは置き換えない()
+    {
+        using var r = await VbaP3Rig.CreateAsync().ConfigureAwait(true);
+        File.WriteAllText(r.MirrorPath(Module1), "Sub A()\r\n  ' graft side\r\nEnd Sub\r\n");
+        r.Excel("Module1").Code = "Sub A()\r\n  ' excel side\r\nEnd Sub";
+        r.ConflictAnswer = request => VbaConflictDecision.All(request, VbaConflictChoice.AdoptExcel);
+        // 控えのフォルダの場所に同じ名前のファイルを置いて、控えを書けなくする。
+        var rescue = r.H.AppPaths.GetVbaRescueDirectory(r.Project.Id);
+        Directory.CreateDirectory(Path.GetDirectoryName(rescue)!);
+        File.WriteAllText(rescue, "x");
+
+        await r.PasteAsync(VbaP3Rig.Edit(Module1, "  ' graft side", "  ' edited")).ConfigureAwait(true);
+
+        r.Mirror(Module1).Should().Contain("graft side");
     }
 
     [AvaloniaFact(DisplayName = "解析前の衝突: 「Graft 側で上書き」なら Excel が Graft の内容になり、Excel 側の本文は .rescue/ に控えられる")]

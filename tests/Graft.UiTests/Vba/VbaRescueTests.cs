@@ -151,7 +151,7 @@ public class VbaRescueTests : IDisposable
         vm.StatusText.Should().Be("戻しました。履歴には記録されません。Excel に送るには『Excel へ反映』を押してください。");
         vm.ShowPushNow.Should().BeTrue("戻した直後は「今すぐ Excel へ反映」を出す（プロジェクトペインが反映の入口を配線している）");
         // 戻す前のミラーは -mirror として一覧に増える。
-        vm.Items.Select(i => i.KindText).Should().Contain("戻す前の Graft のファイル");
+        vm.Items.Select(i => i.KindText).Should().Contain("置き換え前の Graft のファイル");
         r.RescueFileNames().Should().Contain(n => n.EndsWith("-mirror.txt"));
     }
 

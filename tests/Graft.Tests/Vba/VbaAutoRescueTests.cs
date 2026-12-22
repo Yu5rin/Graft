@@ -299,7 +299,7 @@ public class VbaAutoRescueTests : VbaServiceFixture
         listing.Items.Select(i => i.FileName).Should().Equal(
             "Module1-20261121-100000-mirror.txt", "Module1-20261121-090000-auto.txt", "Module1-20261120-100000.txt");
         listing.Items.Select(i => i.Lines).Should().Equal(2, 3, 0);
-        listing.Items.Select(i => i.KindLabel).Should().Equal("戻す前の Graft のファイル", "反映前の自動控え", "上書き前");
+        listing.Items.Select(i => i.KindLabel).Should().Equal("置き換え前の Graft のファイル", "反映前の自動控え", "上書き前");
         listing.OverLimit.Should().BeFalse();
     }
 

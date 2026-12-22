@@ -116,7 +116,7 @@ public sealed class VbaConflictViewModel : ObservableObject
 
     /// <summary>見出しの補足（選択肢の意味と、控えの場所）。</summary>
     public string GuideText => (_request.CanAdoptExcel
-        ? "「Graft 側で上書き」は、Excel 側の本文を控えに残してから Graft の内容で置き換えます。「Excel 側を採用」は、Graft のファイルを Excel の内容で置き換えます（置き換える前の Graft のファイルは控えに残りません）。"
+        ? "「Graft 側で上書き」は、Excel 側の本文を控えに残してから Graft の内容で置き換えます。「Excel 側を採用」は、Graft のファイルを控えに残してから Excel の内容で置き換えます。"
         : "「Graft 側で上書き」は、Excel 側の本文を控えに残してから Graft の内容で置き換えます。「反映しない」は、ファイルの変更を残し、Excel には未反映の印を付けます。")
         + ReasonGuide + RibbonGuide;
 
@@ -131,7 +131,7 @@ public sealed class VbaConflictViewModel : ObservableObject
             var parts = new List<string>();
             if (_request.Items.Any(i => i.Reason == VbaConflictReason.ExcelEmpty))
             {
-                parts.Add("Excel 側が空（0 行）のモジュールがあります。「Excel 側を採用」を選ぶと、Graft のファイルも空になります（控えは残りません）。");
+                parts.Add("Excel 側が空（0 行）のモジュールがあります。「Excel 側を採用」を選ぶと、Graft のファイルも空になります（置き換える前の内容は控えに残ります）。");
             }
 
             if (_request.Items.Any(i => i.Reason == VbaConflictReason.NeedsReview))
@@ -149,7 +149,7 @@ public sealed class VbaConflictViewModel : ObservableObject
     /// </summary>
     private string RibbonGuide => _request.HasRibbon
         ? " リボン（CustomUI/）の「Excel 側」は、ブックのファイルに入っているリボンです。「Graft 側で上書き」を選ぶと、確認のあとにブックを" +
-          "保存して閉じ、リボンを書き換えて開き直します（書き換える前のブック全体を控えに残します）。「Excel 側を採用」は、ブックのリボンで Graft のファイルを置き換えます（置き換える前の内容は控えに残りません）。"
+          "保存して閉じ、リボンを書き換えて開き直します（書き換える前のブック全体を控えに残します）。「Excel 側を採用」は、Graft のファイルを控え（控えのフォルダの ribbon）に残してから、ブックのリボンで置き換えます。"
         : string.Empty;
 
     /// <summary>差分の見方。リボンだけの衝突では、左を「ブックのファイル側」と呼ぶ。</summary>

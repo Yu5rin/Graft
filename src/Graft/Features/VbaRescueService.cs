@@ -49,7 +49,7 @@ public sealed record VbaRescueItem(string FileName, string FullPath, VbaRescueFi
     public string KindLabel => Kind switch
     {
         VbaRescueKind.Auto => "反映前の自動控え",
-        VbaRescueKind.Mirror => "戻す前の Graft のファイル",
+        VbaRescueKind.Mirror => "置き換え前の Graft のファイル",
         _ => "上書き前",
     };
 }
@@ -183,6 +183,37 @@ public sealed class VbaRescueService
             var nextName = await Task.Run(() => NextFileName(directory, fileName)).ConfigureAwait(true);
             var path = Path.Combine(directory, nextName);
             await File.WriteAllTextAsync(path, code, Utf8NoBom).ConfigureAwait(true);
+            return new VbaRescueSaveResult(VbaRescueSaveStatus.Saved, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new VbaRescueSaveResult(VbaRescueSaveStatus.Failed, Failure: ExceptionMessages.Describe(ex));
+        }
+    }
+
+    /// <summary>
+    /// リボンの Graft のファイルを、控えのフォルダの <c>ribbon/</c> へそのままのバイト列で写す。下のフォルダに置くのは、
+    /// 控えの一覧（モジュール専用）と掃除の対象にしないため。
+    /// </summary>
+    public async Task<VbaRescueSaveResult> SaveRibbonCopyAsync(Project project, string sourcePath)
+    {
+        try
+        {
+            var directory = Path.Combine(DirectoryOf(project), "ribbon");
+            var name = $"{Path.GetFileNameWithoutExtension(sourcePath)}-{_clock():yyyyMMdd-HHmmss}";
+            var extension = Path.GetExtension(sourcePath);
+            var path = await Task.Run(() =>
+            {
+                Directory.CreateDirectory(directory);
+                var destination = Path.Combine(directory, name + extension);
+                for (var n = 2; File.Exists(destination); n++)
+                {
+                    destination = Path.Combine(directory, $"{name}_{n}{extension}");
+                }
+
+                File.Copy(sourcePath, destination);
+                return destination;
+            }).ConfigureAwait(true);
             return new VbaRescueSaveResult(VbaRescueSaveStatus.Saved, path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

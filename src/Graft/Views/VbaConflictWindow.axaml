@@ -110,15 +110,14 @@
                     並びは「実行（動詞）→やめる」。左に選択（Excel 側を採用・Graft 側で上書き・適用の取り消し）、右端にやめる側
                     （適用・復元の後は「反映しない」、それ以外は「中止」）を置く。
                     どちらの内容を残すかは、青く塗った既定を作らず、利用者に選ばせる。とくに「Excel 側を採用」は、
-                    置き換える前の Graft のファイルを控えに残さない（VbaSyncService の取り込みは上書きするだけ）ので、
-                    Enter で実行されないようにする。Enter はやめる側（中止／反映しない）。
+                    Graft のファイルを置き換えるので（控えは残る）、Enter で実行されないようにする。Enter はやめる側（中止／反映しない）。
                 -->
                 <Button x:Name="AdoptButton"
                         Content="Excel 側を採用"
                         Command="{Binding AdoptCommand}"
                         IsVisible="{Binding CanAdoptExcel}"
-                        views:HelpTip.Standard="Graft のファイルを、Excel の内容で置き換えます。置き換える前の内容は控えに残りません。"
-                        views:HelpTip.Detailed="選んでいるモジュールのファイルを、Excel 側の内容で置き換えます。Graft 側で変更した内容は控えに残らず、元に戻せません。解析や適用の前なら、そのモジュールへのブロックが一致しなくなることがあるので、必要に応じて解析をやり直します。"
+                        views:HelpTip.Standard="Graft のファイルを、Excel の内容で置き換えます。置き換える前の内容は控えに残ります。"
+                        views:HelpTip.Detailed="選んでいるモジュールのファイルを、Excel 側の内容で置き換えます。置き換える前の内容は控えに残り、「Excel 側の控えを見る」から戻せます。解析や適用の前なら、そのモジュールへのブロックが一致しなくなることがあるので、必要に応じて解析をやり直します。"
                         AutomationProperties.Name="Excel 側を採用" />
                 <Button x:Name="OverwriteButton"
                         Content="Graft 側で上書き"

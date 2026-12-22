@@ -209,6 +209,15 @@ public sealed class ScriptedDialogs : IDialogService
         return ConfirmAnswerAsync?.Invoke(title, message) ?? Task.FromResult(ConfirmAnswer(title, message));
     }
 
+    /// <summary>戻せない操作の確認（既定が「やめる」）として出した題名。</summary>
+    public List<string> Destructives { get; } = new();
+
+    public Task<bool> ConfirmDestructiveAsync(string title, string message, string actionLabel)
+    {
+        Destructives.Add(title);
+        return ConfirmAsync(title, message, actionLabel);
+    }
+
     public Task<bool?> ConfirmThreeWayAsync(string title, string message, string yesLabel, string noLabel)
     {
         ThreeWays.Add((title, message));
