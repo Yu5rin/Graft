@@ -80,14 +80,14 @@
             <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                 <StackPanel Classes="settingText">
                     <TextBlock Text="文字コード" Classes="settingLabel" />
-                    <TextBlock Text="適用で新しく作るファイルの文字コードです（例: utf-8）。" Classes="settingHint" />
+                    <TextBlock Text="適用で新しく作るファイルの文字コードです。" Classes="settingHint" />
                 </StackPanel>
-                <TextBox Grid.Column="1" Classes="narrow" Text="{Binding NewFileEncoding, UpdateSourceTrigger=LostFocus}"
-                         views:TextBoxCommitBehavior.CommitOnEnter="True"
-                         AutomationProperties.Name="新規ファイルのエンコーディング"
-                         views:HelpTip.Minimal="{Binding NewFileEncoding, StringFormat='エンコーディング: {0}'}"
-                         views:HelpTip.Standard="パッチの適用でこれまで存在しなかったファイルを新規作成するとき使う文字コードです。既定はutf-8です。"
-                         views:HelpTip.Detailed="AIの回答に含まれる変更が、プロジェクト内にまだ存在しないファイルの新規作成だった場合に使う文字コードです。既定は「utf-8」です。既存ファイルを編集する場合は、そのファイル自身の文字コードがそのまま使われるため、この設定は影響しません。特別な事情がない限り既定のままで問題ありません。" />
+                <ComboBox Grid.Column="1" Classes="medium" ItemsSource="{Binding NewFileEncodingOptions}" SelectedValueBinding="{Binding Value}"
+                          ItemTemplate="{StaticResource LabelItemTemplate}" SelectedValue="{Binding NewFileEncoding}"
+                          AutomationProperties.Name="新規ファイルのエンコーディング"
+                          views:HelpTip.Minimal="{Binding NewFileEncoding, StringFormat='エンコーディング: {0}'}"
+                          views:HelpTip.Standard="パッチの適用でこれまで存在しなかったファイルを新規作成するとき使う文字コードです。既定はUTF-8です。"
+                          views:HelpTip.Detailed="AIの回答に含まれる変更が、プロジェクト内にまだ存在しないファイルの新規作成だった場合に使う文字コードです。「UTF-8」（既定）か「Shift_JIS」を選びます。既存ファイルを編集する場合は、そのファイル自身の文字コードがそのまま使われるため、この設定は影響しません。特別な事情がない限り既定のままで問題ありません。settings.json にこの2つ以外の表記がある場合は、その表記も選択肢に出ます。" />
             </Grid>
             <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                 <StackPanel Classes="settingText">

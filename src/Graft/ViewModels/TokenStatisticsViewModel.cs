@@ -76,6 +76,14 @@ public sealed class TokenStatisticsViewModel : ObservableObject
         private set => SetProperty(ref _isEmpty, value);
     }
 
+    /// <summary>
+    /// 空のときの案内。プロジェクトが1件も無いのに「このプロジェクトの」と言うと、どれを指すのか
+    /// 分からないため、登録が無い場合は別の文にする。
+    /// </summary>
+    public string EmptyMessage => Projects.Count == 0
+        ? "プロジェクトを登録すると表示されます"
+        : "このプロジェクトの履歴がまだありません";
+
     /// <summary>8.8: エラー状態。該当なしなら null。</summary>
     public GraftIssue? ErrorIssue
     {
@@ -99,6 +107,7 @@ public sealed class TokenStatisticsViewModel : ObservableObject
             Projects.Add(project);
         }
 
+        OnPropertyChanged(nameof(EmptyMessage));
         if (SelectedProject is null && Projects.Count > 0)
         {
             SelectedProject = Projects[0];

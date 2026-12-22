@@ -14,7 +14,8 @@
   3段階に限り、ここ1か所で決める。
 -->
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Graft.Views">
 
     <!-- 項目1つ分の入れ物。下の余白を全項目で揃える。 -->
     <Style Selector="Grid.settingItem, StackPanel.settingItem">
@@ -97,5 +98,17 @@
     <Style Selector="TextBox.wide, ComboBox.wide">
         <Setter Property="Width" Value="320" />
         <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!--
+        押せないチェックは、チェック済みでも灰色にする。共通の書式は塗りをアクセント色のまま残すため、
+        クリップボード監視をオフにした下の2項目が、有効なチェックと同じ鮮やかな青に見えた。
+        チェックマークは IconGlyph の :disabled が灰色にしてしまうので、塗りの上で見える背景色へ戻す。
+    -->
+    <Style Selector="CheckBox:checked:disabled /template/ Border#PART_Box">
+        <Setter Property="Background" Value="{DynamicResource TextDisabled}" />
+    </Style>
+    <Style Selector="CheckBox:checked:disabled /template/ views|IconGlyph#PART_CheckMark">
+        <Setter Property="Stroke" Value="{DynamicResource BgSurface}" />
     </Style>
 </Styles>

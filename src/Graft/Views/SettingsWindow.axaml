@@ -89,6 +89,20 @@
                 </ControlTemplate>
             </Setter>
         </Style>
+        <!--
+            「保存」を押すまで確定しないタブ（コマンド・settings.json）の未保存の印。欄の近くの
+            注意書きだけでは、他のタブへ移ると保存忘れに気付けないため、一覧にも出す。
+            見出しの文字列（Header）は検索と読み上げが使うので、書き換えずに印を横へ足す。
+            文字ではなく丸にしたのは、200px の一覧で一番長い見出しを削らないため。
+        -->
+        <Style Selector="Ellipse.unsavedMark">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="Height" Value="7" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource StateWarn}" />
+            <Setter Property="AutomationProperties.Name" Value="未保存の変更があります" />
+        </Style>
         <Style Selector="TextBlock.tabGroupHeading">
             <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -120,7 +134,7 @@
 
         <!--
             細かいユーザビリティ改善5（ダイアログのキー操作総点検）: 即時反映方式のため単一の
-            「OK」に相当する既定ボタンは持たない（下部の「すべての設定を既定に戻す」は破壊的操作のため
+            「OK」に相当する既定ボタンは持たない（「すべての設定を既定に戻す」（詳細タブ）は破壊的操作のため
             意図的にIsDefaultを与えていない。上のコメント参照）。開いた直後の初期フォーカスは、
             最初に操作するであろうカテゴリタブへ当てる（SettingsWindow.axaml.cs参照）。
         -->
@@ -175,6 +189,15 @@
             <TabItem Header="適用後に実行するコマンド" local:SettingsTabList.Heading="連携" AutomationProperties.Name="適用後に実行するコマンド設定タブ"
                      local:HelpTip.Standard="パッチの適用が成功した直後に、リンターなどのコマンドを自動で実行する設定です。"
                      local:HelpTip.Detailed="適用が成功するたびに自動実行したいコマンド（リンター・フォーマッタなど）を、プロジェクトごとに登録します。コマンドは実際にファイルを書き換えられるため、内容をよく確認してから登録してください。">
+                <TabItem.HeaderTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <DockPanel>
+                            <Ellipse DockPanel.Dock="Right" Classes="unsavedMark"
+                                     IsVisible="{ReflectionBinding $parent[Window].DataContext.Hooks.HasUnsavedChanges}" />
+                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </DataTemplate>
+                </TabItem.HeaderTemplate>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <settings:HookSettingsView />
                 </ScrollViewer>
@@ -291,7 +314,7 @@
                              共通EmptyStateViewへ寄せる。 -->
                         <local:EmptyStateView AutomationProperties.Name="期間別トークン統計（0件）"
                                               IconGeometry="{DynamicResource IconHistoryGeometry}"
-                                              Message="このプロジェクトの履歴がまだありません"
+                                              Message="{Binding EmptyMessage}"
                                               State="{Binding IsEmpty, Converter={x:Static local:Converters.IsEmptyToEmptyState}}" />
                         <Border BorderBrush="{DynamicResource StateError}" BorderThickness="1" Padding="8"
                                 VerticalAlignment="Top"
@@ -314,6 +337,15 @@
             <TabItem Header="詳細（settings.json）" AutomationProperties.Name="詳細設定タブ"
                      local:HelpTip.Standard="ログレベルと設定の書き出し／読み込み、そして設定ファイル（settings.json）の直接編集です。普段は触らなくて構いません。"
                      local:HelpTip.Detailed="ログファイルの詳しさ、設定一式を別のPCへ持っていくための書き出し／読み込み、他のタブに無い細かい設定を調整するためのsettings.jsonの直接編集をまとめています。通常はここを使わなくても他のタブだけで設定できます。">
+                <TabItem.HeaderTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <DockPanel>
+                            <Ellipse DockPanel.Dock="Right" Classes="unsavedMark"
+                                     IsVisible="{ReflectionBinding $parent[Window].DataContext.IsJsonDirty}" />
+                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </DataTemplate>
+                </TabItem.HeaderTemplate>
                 <settings:RawJsonSettingsView />
             </TabItem>
 
@@ -328,17 +360,13 @@
             即時反映方式への移行で「保存」ボタンは撤去した（変更は変更した瞬間・またはTextBoxの
             フォーカスを外した瞬間に自動で保存される。SettingsViewModelのクラスドキュメント参照）。
             例外は「適用後に実行するコマンド」と settings.json の直接編集で、閉じる前に確認する（SettingsViewModel.Close.cs）。
-            代わりに「触りすぎて分からなくなった」ときの逃げ道として「すべての設定を既定に戻す」を同じ位置へ
-            置く。破壊的操作なのでIsDefault（Enterキーでの実行）は与えない。
+            「すべての設定を既定に戻す」は、以前は「閉じる」の隣に赤いボタンで置いていたが、どのタブでも
+            一番目立つうえ押し間違えやすいため、「詳細（settings.json）」タブへ移した。
         -->
-        <Grid Grid.Row="3" Margin="16,0,16,16" ColumnDefinitions="*,Auto,Auto">
+        <Grid Grid.Row="3" Margin="16,0,16,16" ColumnDefinitions="*,Auto">
             <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center"
                        Foreground="{DynamicResource TextSecondary}" />
-            <Button Classes="danger" Grid.Column="1" Content="すべての設定を既定に戻す" Command="{Binding ResetToDefaultsCommand}" Margin="0,0,8,0"
-                    AutomationProperties.Name="すべての設定を既定値に戻す"
-                    local:HelpTip.Standard="表示中のタブだけでなく、すべてのタブの設定を既定値に戻します。確認のうえ実行され、実行後は元に戻せません。プロジェクトの登録や履歴は消えません。"
-                    local:HelpTip.Detailed="設定は変更した瞬間に自動で保存され「保存しない」を選べないため、いろいろ触って分からなくなったときの逃げ道としてこのボタンを用意しています。押すと確認のダイアログが出て（Enterキーはキャンセルです）、実行するとテーマ・エディタ・適用の制限など、この設定画面（settings.json）の内容だけがすべて既定値に戻ります。登録済みのプロジェクト一覧、適用後に実行するコマンド、依頼文のテンプレート、これまでの適用履歴（バックアップ）は対象外で消えません。設定を戻した後にもう一度カスタマイズし直したい場合は、事前に「詳細（settings.json）」タブの「設定を書き出す」で今の内容を書き出しておくと安心です。" />
-            <Button Grid.Column="2" Content="閉じる" Click="OnCloseClicked"
+            <Button Grid.Column="1" Content="閉じる" Click="OnCloseClicked"
                     AutomationProperties.Name="設定を閉じる"
                     local:HelpTip.Standard="この設定画面を閉じます。保存していない編集があるときは、閉じる前に確認します。"
                     local:HelpTip.Detailed="設定画面を閉じます。ほとんどの変更は操作した瞬間ごとに自動で保存されます。「適用後に実行するコマンド」と settings.json の直接編集で保存していないものがあるときは、保存する・破棄する・キャンセルを選ぶ確認が出ます。" />

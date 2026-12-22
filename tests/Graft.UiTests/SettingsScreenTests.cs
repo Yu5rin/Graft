@@ -148,7 +148,7 @@ public sealed class SettingsScreenTests : IDisposable
     public async Task すべての設定を既定に戻す()
     {
         var dialogs = new RecordingDialogs();
-        var (vm, paths, window) = await OpenAsync("一般", new Settings { Theme = "nord" }, dialogs);
+        var (vm, paths, window) = await OpenAsync("詳細（settings.json）", new Settings { Theme = "nord" }, dialogs);
         var button = Visuals<Button>(window).Single(b => Equals(b.Content, "すべての設定を既定に戻す"));
 
         button.Command!.Execute(null);
