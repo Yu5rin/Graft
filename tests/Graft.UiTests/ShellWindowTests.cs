@@ -115,14 +115,14 @@ public class ShellWindowTests : IDisposable
             .Where(b => AutomationProperties.GetName(b) is
                 "AIに渡すファイルを選ぶ" or "既定の依頼文をコピー" or "依頼文のテンプレートを選んでコピー" or
                 "クリップボードの回答を解析" or "そのほかの解析方法を選ぶ" or "パッチキューを開く" or
-                "履歴ビューを開く" or "設定を開く" or "ヘルプメニューを開く")
+                "設定を開く" or "ヘルプメニューを開く")
             .Select(b => (
                 Name: AutomationProperties.GetName(b)!,
                 Bounds: new Rect(b.TranslatePoint(new Point(0, 0), commandBar) ?? default, b.Bounds.Size)))
             .OrderBy(x => x.Bounds.Left)
             .ToList();
 
-        buttons.Should().HaveCount(9, "コマンドバーの主要ボタン9個（分割ボタンの▼2個を含む）すべてが見つかる必要がある");
+        buttons.Should().HaveCount(8, "コマンドバーの主要ボタン8個（分割ボタンの▼2個を含む）すべてが見つかる必要がある");
 
         // 最小幅960pxでも、幅0（測定されていない＝レイアウトから外れた）ボタンが無いこと、
         // かつX方向の範囲が互いに重ならないことを確認する（欠け・重なりの実機確認の裏付け）。
@@ -149,25 +149,25 @@ public class ShellWindowTests : IDisposable
     /// <summary>
     /// 実機検証で発見した不具合5: layout.jsonの極端な値からの復元でウィンドウが最小幅
     /// （960px）まで縮んだとき、コマンドバーのボタン列（幅Auto）がそのままだと右端の
-    /// ボタン（履歴など）が画面外へはみ出し、二度と押せなくなっていた。
+    /// ボタンが画面外へはみ出し、二度と押せなくなっていた。
     /// ScrollViewer（<see cref="ShellWindow.ToolbarButtonsScroll"/>）による横スクロール対応で、
     /// (1) ボタン列がウィンドウ幅を超えて描画されない（はみ出さない）こと、
     /// (2) 実際に横スクロールが必要な状態（Extent＞Viewport）になること、
-    /// (3) 右端までスクロールすれば「履歴」ボタンがウィンドウの表示範囲内に入る＝
+    /// (3) 右端までスクロールすれば「キュー」ボタンがウィンドウの表示範囲内に入る＝
     ///     実際に押せる位置に来ること、の3点を検証する。
     /// 「設定は右端に」対応で設定ボタンは列3の固定グループ（列1のScrollViewerの外）へ
     /// 移り横スクロールの対象ではなくなったため、ここではワークフロー側（列1）の
-    /// 末尾に残った「履歴」ボタンを到達性確認の対象にする。
+    /// 末尾に残った「キュー」ボタンを到達性確認の対象にする。
     /// </summary>
-    [AvaloniaFact(DisplayName = "最小幅960pxでもツールバーのボタンが画面外へはみ出さず、横スクロールで履歴ボタンへ到達できる")]
-    public void 最小幅でもツールバーが画面内に収まり履歴ボタンへ到達できる()
+    [AvaloniaFact(DisplayName = "最小幅960pxでもツールバーのボタンが画面外へはみ出さず、横スクロールでキューボタンへ到達できる")]
+    public void 最小幅でもツールバーが画面内に収まりキューボタンへ到達できる()
     {
         var window = _windows.Track(new ShellWindow { Width = 960, Height = 600 });
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
         var scroll = window.GetControl<ScrollViewer>("ToolbarButtonsScroll");
-        var historyButton = window.GetControl<Button>("QueueButton");
+        var queueButton = window.GetControl<Button>("QueueButton");
 
         // (1) ScrollViewer自身がウィンドウ幅を超えて配置されていないこと
         //     （不具合5そのもの: 以前はAuto幅の子がそのままウィンドウ外へあふれていた）。
@@ -192,11 +192,11 @@ public class ShellWindowTests : IDisposable
         }
 
         // (3) （横スクロールした場合はその後、不要だった場合はそのままの状態で）
-        //     「履歴」ボタンがウィンドウの表示範囲内に入り、実際に押せる位置にあること。
-        var historyTopLeft = historyButton.TranslatePoint(new Point(0, 0), window) ?? default;
-        historyTopLeft.X.Should().BeGreaterThanOrEqualTo(-0.5, "履歴ボタンの左端がウィンドウ内に入るはず");
-        (historyTopLeft.X + historyButton.Bounds.Width).Should().BeLessThanOrEqualTo(
-            window.Bounds.Width + 0.5, "履歴ボタンの右端もウィンドウ内に収まるはず");
+        //     「キュー」ボタンがウィンドウの表示範囲内に入り、実際に押せる位置にあること。
+        var queueTopLeft = queueButton.TranslatePoint(new Point(0, 0), window) ?? default;
+        queueTopLeft.X.Should().BeGreaterThanOrEqualTo(-0.5, "キューボタンの左端がウィンドウ内に入るはず");
+        (queueTopLeft.X + queueButton.Bounds.Width).Should().BeLessThanOrEqualTo(
+            window.Bounds.Width + 0.5, "キューボタンの右端もウィンドウ内に収まるはず");
     }
 
     /// <summary>
@@ -251,7 +251,6 @@ public class ShellWindowTests : IDisposable
         var rightGroup = window.GetControl<StackPanel>("CommandBarRightGroup");
         var settingsButton = window.GetControl<Button>("SettingsButton");
         var shortcutsButton = window.GetControl<Button>("ShortcutsButton");
-        var historyButton = window.GetControl<Button>("HistoryButton");
         var toolbarScroll = window.GetControl<ScrollViewer>("ToolbarButtonsScroll");
 
         Grid.GetColumn(rightGroup).Should().Be(3, "設定・ヘルプメニューの右端固定グループは列3にある");
@@ -266,10 +265,7 @@ public class ShellWindowTests : IDisposable
         toolbarScroll.GetVisualDescendants().Should().NotContain(settingsButton,
             "設定ボタンはワークフローの操作ボタン列（横スクロールする列1）には含めない");
 
-        // 「履歴」も作業の流れの外にある補助として、右端グループへ移した（ツールバー並べ直し）。
-        rightGroup.GetVisualChildren().Should().Contain(historyButton,
-            "履歴ボタンは右端グループの直接の子であるはず");
-        toolbarScroll.GetVisualDescendants().Should().NotContain(historyButton,
-            "履歴ボタンは横スクロールする作業の流れの列には含めない");
+        // 上段の「履歴」は、サイドバーの「履歴」と入口が2つになるので外した（批評F42）。
+        window.FindControl<Button>("HistoryButton").Should().BeNull("履歴の入口はサイドバーに一本化した");
     }
 }

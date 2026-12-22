@@ -129,12 +129,6 @@ public sealed class EditorTabViewModel : ObservableObject
     public bool IsHistoryDiffTab => Kind == EditorTabKind.HistoryDiff;
 
     /// <summary>
-    /// 不具合3対応の常時表示closeButtonを差分系タブ全般（通常のdiffタブ・履歴差分タブ）で
-    /// 共通に使うための判定（EditorPane.axamlのDiffCloseButton参照）。
-    /// </summary>
-    public bool IsAnyDiffTab => Kind is EditorTabKind.Diff or EditorTabKind.HistoryDiff;
-
-    /// <summary>
     /// このタブが編集しているファイルのセッション。<see cref="Kind"/>が<see cref="EditorTabKind.Diff"/>
     /// のタブでは利用できない（呼び出し側は事前に<see cref="IsDocument"/>で判定すること）。
     /// </summary>

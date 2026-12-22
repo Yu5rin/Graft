@@ -72,7 +72,10 @@ public sealed class RevisionRowViewModel
     /// </summary>
     public string RelativeAppliedAtText => RelativeTimeFormatter.Format(Revision.Manifest.AppliedAt, _now());
 
-    public string TypeText => string.IsNullOrWhiteSpace(Revision.Manifest.Type) ? "-" : Revision.Manifest.Type!;
+    /// <summary>種別（summary の type）が付いているか。無い行には札を出さない。</summary>
+    public bool HasType => !string.IsNullOrWhiteSpace(Revision.Manifest.Type);
+
+    public string TypeText => HasType ? Revision.Manifest.Type! : string.Empty;
 
     public string SummaryText => string.IsNullOrWhiteSpace(Revision.Manifest.Summary) ? "（要約なし）" : Revision.Manifest.Summary!;
 
@@ -110,7 +113,8 @@ public sealed class RevisionRowViewModel
     {
         get
         {
-            var basic = $"{RevisionLabel}、{AppliedAtText}、{TypeText}、{SummaryText}、{StatsText}";
+            var type = HasType ? $"{TypeText}、" : string.Empty; // 無い種別は読み上げない。
+            var basic = $"{RevisionLabel}、{AppliedAtText}、{type}{SummaryText}、{StatsText}";
             return CanRestore ? basic : IsRolledBack ? $"{basic}、{RestorabilityText}" : $"{basic}、復元不可";
         }
     }

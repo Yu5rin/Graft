@@ -52,14 +52,14 @@ public partial class ShellWindow : Window
     private double _appliedGraftPanelHeight = double.NaN;
 
     // ウィンドウ本体の列の下限。XAMLの値（BodyGridの列3、EditorAreaGridの列0、サイドバーの幅）と一致させる。
-    private const double SideBarWidth = 48;
+    private const double SideBarWidth = 60;
     private const double SplitterWidth = 6;
     private const double MainColumnMinWidth = 320;
     private const double EditorColumnMinWidth = 200;
     // 接ぎ木を右に置いて開いている間の、エディタ列の下限。200pxだと差分も直し画面も数文字しか見えないため、
     // その間はサイドビュー（180pxまで）を先に縮めて本文の幅を残す。最小幅960pxで
-    // 48+180+6+290+6+420=950px となり収まる。
-    private const double EditorColumnMinWidthBesidePanel = 290;
+    // 60+180+6+288+6+420=960px となり収まる。
+    private const double EditorColumnMinWidthBesidePanel = 288;
 
     // 課題2: 「閉じたときの動作」設定。既定は"exit"（終了する）。StartupCoordinatorが
     // 起動時・設定変更時に設定する。設定は即時反映のため、ここは可変プロパティにする。
@@ -582,7 +582,7 @@ public partial class ShellWindow : Window
     /// エディタ（<see cref="EditorColumnMinWidth"/>まで）、次に接ぎ木パネル（<see cref="GraftPanelMinWidth"/>
     /// まで）、それでも足りなければサイドビュー（<see cref="SideViewMinWidth"/>まで）。最後の段は、
     /// 右配置の接ぎ木を開いた最小幅960pxではサイドビューが最小になる。右配置の最小幅の合計は
-    /// 48+180+6+290+6+420=950pxで960pxに収まる。
+    /// 60+180+6+288+6+420=960pxで960pxに収まる。
     /// ここで縮めた値は記憶しないので、ウィンドウを広げれば利用者の幅に戻る。
     /// </summary>
     private void FitPaneWidths()

@@ -87,13 +87,13 @@ public class OnboardingProjectRegistrationTests : IDisposable
         shell.Graft.ProjectPane.SelectedItem.Should().NotBeNull("登録したプロジェクトが選択された状態になっているべき");
         shell.Graft.ProjectPane.SelectedItem!.DisplayName.Should().Be("MyProject");
 
-        // 画面2 → 画面3 → 画面4（最終選択）→ 「チュートリアルを終了」。
+        // 画面2 → 画面3 → 画面4（最終選択）→ 「使い始める」。
         // 完了操作そのものが一覧を巻き戻さないことも確認する。
         RaiseClick(onboarding, "次へ");
         await SettleAsync().ConfigureAwait(true);
         RaiseClick(onboarding, "次へ");
         await SettleAsync().ConfigureAwait(true);
-        RaiseClick(onboarding, "チュートリアルを終了");
+        RaiseClick(onboarding, "使い始める");
         await SettleAsync().ConfigureAwait(true);
 
         shell.Graft.ProjectPane.Items.Should().ContainSingle(i => i.DisplayName == "MyProject");
@@ -151,7 +151,7 @@ public class OnboardingProjectRegistrationTests : IDisposable
         RaiseClick(onboarding, "次へ"); // 画面3→画面4（最終選択）
         await SettleAsync().ConfigureAwait(true);
 
-        var act = () => RaiseClick(onboarding, "チュートリアルを終了"); // 画面4→終了
+        var act = () => RaiseClick(onboarding, "使い始める"); // 画面4→終了
         act.Should().NotThrow();
         await SettleAsync().ConfigureAwait(true);
 

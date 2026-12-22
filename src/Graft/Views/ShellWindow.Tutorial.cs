@@ -15,7 +15,7 @@ namespace Graft.Views;
 /// 「サンプルプロジェクトは素晴らしい試みですが、接ぎ木が体験できないので、ソフトの中核を
 /// 体験できない」への対応で、実際のシェル画面の上に半透明のオーバーレイ（<see cref="TutorialOverlay"/>）を
 /// 敷き、対象のコントロールだけを明るく見せて、その近くに吹き出しで説明を出しながら、
-/// 「サンプルを用意 → 解析 → 差分確認 → 適用 → 履歴確認 → 復元」を実際に1回体験させる。
+/// 「サンプルを用意 → 依頼文のコピー → 解析 → 差分確認 → 適用 → 履歴確認 → 復元」を実際に1回体験させる。
 ///
 /// 【実データを一切触らない設計】
 /// - サンプルは<see cref="OnboardingSample"/>が一時フォルダへ生成する（プロジェクトフォルダ・
@@ -47,7 +47,7 @@ namespace Graft.Views;
 /// </summary>
 public partial class ShellWindow
 {
-    private const int TutorialStepCount = 7;
+    private const int TutorialStepCount = 8;
 
     private bool _tutorialActive;
     private int _tutorialStep;
@@ -113,13 +113,13 @@ public partial class ShellWindow
     {
         if (!_tutorialActive) return;
 
-        // ステップ4「適用」・ステップ6「取り消しを体験」は、吹き出しの主ボタンを押した瞬間に
+        // ステップ5「適用」・ステップ7「取り消しを体験」は、吹き出しの主ボタンを押した瞬間に
         // 実際の操作を行う（実ボタンと同じICommandを実行する。クラスコメント参照）。
-        if (_tutorialStep == 3)
+        if (_tutorialStep == 4)
         {
             await ExecuteAndWaitAsync(ViewModel.Graft.ApplyCommand).ConfigureAwait(true);
         }
-        else if (_tutorialStep == 5)
+        else if (_tutorialStep == 6)
         {
             await ExecuteAndWaitAsync(ViewModel.Graft.History.RestoreCommand).ConfigureAwait(true);
         }
@@ -172,13 +172,13 @@ public partial class ShellWindow
             case 0:
                 await PrepareSampleAsync().ConfigureAwait(true);
                 break;
-            case 1:
+            case 2:
                 await PrepareAnalyzeAsync().ConfigureAwait(true);
                 break;
-            case 4:
+            case 5:
                 ViewModel.ShowSideView(SideViewKind.History, focus: false);
                 break;
-            case 5:
+            case 6:
                 ViewModel.ShowSideView(SideViewKind.History, focus: false);
                 ViewModel.Graft.History.SelectedItem = ViewModel.Graft.History.Items.FirstOrDefault();
                 break;
@@ -192,7 +192,7 @@ public partial class ShellWindow
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
         if (!_tutorialActive) return;
 
-        // 監査 H5: 6/7「取り消しを体験」で、強調する枠が履歴ペインの取り消しボタンではなく
+        // 監査 H5: 「取り消しを体験」で、強調する枠が履歴ペインの取り消しボタンではなく
         // エディタのタブへずれ、サイドバーが畳まれたままになることがあった。
         // 原因は、履歴ペインの対象（一覧・取り消しボタン）がサイドバーの中にあるのに、
         // サイドバーが畳まれていても（利用者が途中でアイコンを押す・前の操作で閉じる等）、
@@ -201,13 +201,13 @@ public partial class ShellWindow
         // 待ってから測る。履歴の選択で差分タブが開くとタブの帯が増えて位置が動くので、
         // 選択（上の switch）より後に測る順序も守る。
         var ui = Dispatcher.UIThread; // 捕捉してから使う（DispatcherUIThreadUsageGuardTests の作法）。
-        if (step is 4 or 5)
+        if (step is 5 or 6)
         {
             ViewModel.ShowSideView(SideViewKind.History, focus: false);
             await ui.InvokeAsync(() => { }, DispatcherPriority.Render);
             if (!_tutorialActive) return;
         }
-        else if (step is 1 or 2 or 3 && !ViewModel.IsGraftPanelOpen)
+        else if (step is 2 or 3 or 4 && !ViewModel.IsGraftPanelOpen)
         {
             // 接ぎ木パネルを指すステップで、パネルが畳まれていると対象が見えない。
             ViewModel.IsGraftPanelOpen = true;
@@ -273,7 +273,7 @@ public partial class ShellWindow
     }
 
     /// <summary>
-    /// ステップ2「パッチを解析」。クリップボードは使わず、ファイルからの解析経路
+    /// ステップ3「パッチを解析」。クリップボードは使わず、ファイルからの解析経路
     /// （4.1章、<see cref="MainViewModel.LoadPatchFromFileAsync"/>）でサンプルパッチを直接読み込む。
     /// 利用者のクリップボードの中身（実データ）に一切触れないための選択。
     /// </summary>
@@ -291,16 +291,18 @@ public partial class ShellWindow
         Control? control = step switch
         {
             0 => ProjectComboBox,
-            1 => GraftPanelControl.ListBoxElement,
+            // 輪の前半（AIへ渡す）と後半の入口（受け取る）は、ツールバーの実ボタンそのものを指す。
+            1 => PromptButton,
+            2 => ParseButton,
             // diffはエディタ領域の専用タブ（GraftPanel.axamlのコメント参照）として開くため、
             // EditorPane内から実際に表示中のDiffViewを探す。見つからない場合はエディタ領域全体を指す。
-            2 => (Control?)FindVisibleDescendant<DiffView>(EditorHost) ?? EditorHost,
+            3 => (Control?)FindVisibleDescendant<DiffView>(EditorHost) ?? EditorHost,
             // 接ぎ木パネルの「適用」ボタン。GraftPanel.axaml.csのDiffHostは実体がApplyButtonElement
             // （F6ペイン巡回の最後の停留先として同じボタンを指す既存の公開プロパティを再利用する）。
-            3 => GraftPanelControl.DiffHost,
-            4 => HistoryPaneControl.ListBoxElement,
-            5 => HistoryPaneControl.RestoreButtonElement,
-            6 => ShortcutsButton,
+            4 => GraftPanelControl.DiffHost,
+            5 => HistoryPaneControl.ListBoxElement,
+            6 => HistoryPaneControl.RestoreButtonElement,
+            7 => ShortcutsButton,
             _ => null,
         };
 
@@ -327,22 +329,28 @@ public partial class ShellWindow
         0 => ("サンプルプロジェクトを用意しました",
             "練習用のサンプルプロジェクトを一時フォルダに作成し、選択しました。これから接ぎ木——AIが提案した変更を安全にファイルへ適用する一連の流れ——を、実際の画面上で体験します。ここでの操作は一時フォルダ内のサンプルにのみ行われ、あなたの他のプロジェクトには一切影響しません。",
             "次へ"),
-        1 => ("AIの出力を解析",
-            "AIの出力を解析すると、ここ（接ぎ木パネル）に変更の一覧が出ます。今回はサンプルのパッチを実際に解析しました。",
+        // 以前はこの手順が無く、解析済みの状態から始まっていた。初回案内を飛ばした人は
+        // 「AIに何を渡せば、読み取れる回答が返るのか」を知らないままになるので、先に伝える。
+        // 利用者のクリップボードは書き換えない（説明だけで、次へ進む）。
+        1 => ("依頼文をコピーしてAIへ渡す",
+            "AIに頼むときは、まず「依頼文をコピー」（Ctrl+Shift+C）を押してAIとの会話に貼り付け、続けて直したい内容を伝えます。Graftが読み取れる形式で回答してもらうための文です。この体験ではコピーしません。",
             "次へ"),
-        2 => ("差分を確認",
+        2 => ("回答を貼り付けて解析",
+            "AIの回答をコピーしたら「貼り付けて解析」（Ctrl+Shift+V）を押します。下の接ぎ木パネルに変更の一覧が出ます。今回はサンプルのパッチを実際に解析しました（クリップボードは使っていません）。",
+            "次へ"),
+        3 => ("差分を確認",
             "適用前に、何がどう変わるかを必ず確認できます。ブロックを選ぶと、このように差分が表示されます。",
             "次へ"),
-        3 => ("適用",
+        4 => ("適用",
             "「適用」を押すと実際にファイルが書き換わります。書き込む前には自動でバックアップが作られるので、あとからいつでも取り消せます。下のボタンで、実際に適用してみましょう。",
             "適用する"),
-        4 => ("履歴を確認",
+        5 => ("履歴を確認",
             "適用は必ず記録され、バックアップが取られます。ここ（履歴）で、これまでに適用した変更を確認できます。",
             "次へ"),
-        5 => ("取り消しを体験",
+        6 => ("取り消しを体験",
             "「この適用を取り消す」を押すと、たった今適用した変更を取り消せます。いつでも取り消せるので、安心して試せます。下のボタンで、実際に1回取り消してみましょう。",
             "取り消す"),
-        6 => ("以上が基本の流れです",
+        7 => ("以上が基本の流れです",
             "サンプルを使って、解析→差分確認→適用→履歴確認→取り消しの一連の流れを体験しました。詳しくはF1の取扱説明書をご覧ください。",
             "終了"),
         _ => (string.Empty, string.Empty, "次へ"),

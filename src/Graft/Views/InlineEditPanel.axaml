@@ -34,10 +34,6 @@
         <Style Selector="Grid#Header">
             <Setter Property="Margin" Value="0,0,0,8" />
         </Style>
-        <!-- 差分が無いときはこの見出しが画面の一番上に来る。右上に重なる閉じる「×」の分を空ける。 -->
-        <Style Selector="views|InlineEditPanel.noDiff Grid#Header">
-            <Setter Property="Margin" Value="0,0,32,8" />
-        </Style>
         <Style Selector="Button#AdoptButton">
             <Setter Property="DockPanel.Dock" Value="Right" />
             <Setter Property="Margin" Value="8,0,0,0" />
