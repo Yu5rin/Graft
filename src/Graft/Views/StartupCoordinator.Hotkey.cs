@@ -50,6 +50,9 @@ public sealed partial class StartupCoordinator
     // 同じく「依頼文コピー」のホットキー。空文字は「OS全体には登録していない」（設定で空にした）状態。
     private string _activePromptGesture = string.Empty;
 
+    // 設定画面のホットキー欄を操作している間は true。この間は、設定が変わっても登録し直さない。
+    private bool _hotkeysSuspended;
+
     /// <summary>
     /// 起動時（<see cref="WirePlatformServices"/>）専用: 「貼り付け」「プロンプトをコピー」の
     /// 2つのホットキーを最初に登録する。失敗はissuesへ積んで起動時レポート（StartupReport）へ
@@ -80,9 +83,28 @@ public sealed partial class StartupCoordinator
     /// （実際に値が変わっていない呼び出しはこの中で無視するため、呼び出し側で事前に
     /// 前後比較する必要はない）。
     /// </summary>
-    private void ReapplyHotkeyIfChanged(string newGesture, string newPromptGesture, ShellWindow window, MainViewModel mainViewModel)
+    /// <summary>ホットキー欄の操作中だけ登録を外し、終わったら今の設定で登録し直す。</summary>
+    private void SuspendHotkeys(bool suspend)
     {
-        if (newGesture == _activeHotkeyGesture && newPromptGesture == _activePromptGesture) return;
+        if (suspend == _hotkeysSuspended) return;
+        _hotkeysSuspended = suspend;
+
+        if (suspend)
+        {
+            _platform.Hotkeys.UnregisterAll();
+        }
+        else if (MainWindow is not null && _shellViewModel is not null)
+        {
+            // 外したので、値が変わっていなくても登録し直す。
+            ReapplyHotkeyIfChanged(_settings.Hotkey, _settings.PromptHotkey, MainWindow, _shellViewModel.Graft, force: true);
+        }
+    }
+
+    private void ReapplyHotkeyIfChanged(
+        string newGesture, string newPromptGesture, ShellWindow window, MainViewModel mainViewModel, bool force = false)
+    {
+        if (_hotkeysSuspended) return;
+        if (!force && newGesture == _activeHotkeyGesture && newPromptGesture == _activePromptGesture) return;
 
         var outcome = ReapplyHotkey(
             _platform.Hotkeys,

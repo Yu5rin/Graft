@@ -73,6 +73,31 @@ public partial class SettingsWindow : Window
         // 複数回開いた分だけハンドラが多重登録されてしまう。ウィンドウが閉じたら必ず解除する。
         viewModel.RestartRequested += OnRestartRequested;
         Closed += (_, _) => viewModel.RestartRequested -= OnRestartRequested;
+
+        SuspendHotkeysWhileCapturing(viewModel);
+    }
+
+    // ホットキーの欄にフォーカスがある間だけ、OS 全体の登録を外す（HotkeySuspender のコメント参照）。
+    // 欄に置いたまま別のアプリへ移ったときは、そこでホットキーが効くように戻す。
+    private void SuspendHotkeysWhileCapturing(SettingsViewModel viewModel)
+    {
+        static bool IsCaptureBox(object? source)
+            => source is TextBox box && HotkeyCaptureBehavior.GetIsEnabled(box);
+
+        AddHandler(GotFocusEvent, (_, e) =>
+        {
+            if (IsCaptureBox(e.Source)) viewModel.HotkeySuspender?.Invoke(true);
+        });
+        AddHandler(LostFocusEvent, (_, e) =>
+        {
+            if (IsCaptureBox(e.Source)) viewModel.HotkeySuspender?.Invoke(false);
+        });
+        Deactivated += (_, _) => viewModel.HotkeySuspender?.Invoke(false);
+        Activated += (_, _) =>
+        {
+            if (IsCaptureBox(FocusManager?.GetFocusedElement())) viewModel.HotkeySuspender?.Invoke(true);
+        };
+        Closed += (_, _) => viewModel.HotkeySuspender?.Invoke(false);
     }
 
     // 理由はイベントが運んでくる（RestartReasonのコメント参照）。このウィンドウは、データ保存先の

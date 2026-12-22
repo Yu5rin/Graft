@@ -878,14 +878,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             StatusMessage = "設定を保存しました。";
         }
 
-        // 課題2: 実行中のShellWindow.CloseBehaviorへその場で反映する。
-        _onLiveSettingsChanged?.Invoke(candidate);
-
-        // 課題3: LaunchAtStartupが変化していれば、実際のスタートアップフォルダへ反映する。
-        if (candidate.LaunchAtStartup != previousLaunchAtStartup)
-        {
-            await ApplyAutoStartAsync(candidate.LaunchAtStartup).ConfigureAwait(true);
-        }
+        // 課題2・3: 実行中のアプリと、実際のスタートアップフォルダへ反映する。
+        await ReflectToRunningAppAsync(previousLaunchAtStartup).ConfigureAwait(true);
     }
 
     private async Task SaveJsonAsync()
@@ -921,6 +915,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         // 上書きし、いま保存したJSONの内容を意図せず消してしまう恐れがある。
         CancelPendingAutoSave();
 
+        var previousLaunchAtStartup = _settings.LaunchAtStartup;
         await RunBusyAsync(async () =>
         {
             await _settingsStore.SaveAsync(parsed).ConfigureAwait(true);
@@ -928,6 +923,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             await ApplyLoadedResultAsync(result).ConfigureAwait(true);
         }).ConfigureAwait(true);
         StatusMessage = "設定を保存しました。";
+        await ReflectToRunningAppAsync(previousLaunchAtStartup).ConfigureAwait(true);
     }
 
     private async Task ExportAsync()
@@ -961,7 +957,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         var result = await _settingsStore.ImportAsync(folder, scope).ConfigureAwait(true);
         if (result.IsSuccess)
         {
+            var previousLaunchAtStartup = _settings.LaunchAtStartup;
             await ApplyLoadedResultAsync(result).ConfigureAwait(true);
+            await ReflectToRunningAppAsync(previousLaunchAtStartup).ConfigureAwait(true);
         }
 
         var message = result.IsSuccess ? "設定を取り込みました。" : "インポートに失敗しました。";
@@ -989,6 +987,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         // 直前の入力に基づく自動保存予約が後から発火して上書きしてしまう競合を防ぐ。
         CancelPendingAutoSave();
 
+        var previousLaunchAtStartup = _settings.LaunchAtStartup;
         await RunBusyAsync(async () =>
         {
             var defaults = new Settings();
@@ -997,7 +996,32 @@ public sealed partial class SettingsViewModel : ObservableObject
             await ApplyLoadedResultAsync(result).ConfigureAwait(true);
         }).ConfigureAwait(true);
         StatusMessage = "設定を既定値に戻しました。";
+        await ReflectToRunningAppAsync(previousLaunchAtStartup).ConfigureAwait(true);
     }
+
+    /// <summary>
+    /// 保存した設定を、実行中のアプリ（監視・ホットキー・閉じ方など）と OS の自動起動へ反映する。
+    ///
+    /// 入力欄の自動保存だけがこれを行い、設定全体を置き換える3つの操作（JSON の保存・インポート・
+    /// 既定に戻す）は保存するだけだった。そのため次に何か変えるまで監視やホットキーが古いまま動き、
+    /// 自動起動の登録は残り続けた。
+    /// </summary>
+    private async Task ReflectToRunningAppAsync(bool previousLaunchAtStartup)
+    {
+        _onLiveSettingsChanged?.Invoke(_settings);
+        if (_settings.LaunchAtStartup != previousLaunchAtStartup)
+        {
+            await ApplyAutoStartAsync(_settings.LaunchAtStartup).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// OS 全体のホットキーを一時的に外す（true）・戻す（false）。登録を持つ側（StartupCoordinator）が渡す。
+    ///
+    /// 登録済みのキーは OS が先に受け取るため、ホットキーの欄で押すと、欄には届かず
+    /// 解析や依頼文コピーが動いてしまう。欄を操作している間だけ外す。
+    /// </summary>
+    public Action<bool>? HotkeySuspender { get; set; }
 
     /// <param name="keepJsonEdit">
     /// true なら、JSON の欄の打ちかけを残す。他のタブの自動保存のたびに欄を作り直すと、書きかけの

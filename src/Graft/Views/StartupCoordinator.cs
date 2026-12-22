@@ -340,6 +340,7 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
         // 同じ作法でロガーを渡す。InitializeAsync（RefreshUpdateLastCheckedAsyncを含む）より
         // 前に設定しておく。
         _settingsViewModel.Logger = _logger;
+        _settingsViewModel.HotkeySuspender = SuspendHotkeys;
         await _settingsViewModel.InitializeAsync().ConfigureAwait(true);
 
         // 機能追加（自動更新）: 「更新の準備ができました」ダイアログの「今すぐ再起動」から

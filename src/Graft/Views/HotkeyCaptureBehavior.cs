@@ -19,7 +19,8 @@ namespace Graft.Views;
 /// それでも ImeProcessed で届いた場合は、物理キーから読む。
 ///
 /// Tab・Shift+Tab（欄の移動）、Esc（画面を閉じる）、Alt+F4 は読み取らずにそのまま通す。
-/// なお、すでに OS 全体に登録されているキーは OS が先に受け取るため、この欄には届かない。
+/// なお、OS 全体に登録されているキーは OS が先に受け取るため、欄を操作している間は設定画面が
+/// 登録を外す（<c>SettingsWindow.SuspendHotkeysWhileCapturing</c>）。
 /// </summary>
 public static class HotkeyCaptureBehavior
 {
