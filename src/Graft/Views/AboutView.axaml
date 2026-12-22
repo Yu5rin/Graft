@@ -10,8 +10,12 @@
         コードビハインドで購読してライセンス全文を読み込む。見た目は共通テーマ
         （Themes/Controls.Layout.axaml）の Expander が担う。
     -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,8">
-        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Graft/Views/SettingsPanels/SettingsPanelStyles.axaml" />
+    </UserControl.Styles>
+    <!-- 書式は他のタブと同じ（SettingsPanelStyles.axaml）。余白は他のタブと同じく内側の StackPanel に置く。 -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16,8,16,16" MaxWidth="640" HorizontalAlignment="Left">
 
             <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                 <Image Source="{DynamicResource LogoImage}" Width="56" Height="56"
@@ -46,8 +50,7 @@
                 Stretchのまま（親のStackPanelはMaxWidth="640"で頭打ちになるため、パネルの幅を
                 超えてはみ出さない）。
             -->
-            <TextBlock Text="更新" FontSize="{DynamicResource PaneHeadingFontSize}"
-                       FontWeight="{DynamicResource PaneHeadingFontWeight}" Margin="0,0,0,8" />
+            <TextBlock Text="更新" Classes="sectionHeading first" />
             <!--
                 機能追加（v1.0.11・「起動時に更新チェックされているか分からない」への対応）:
                 起動時1日1回の絞り込みや通信の成否は画面から見えず「確認したのか・スキップ
@@ -58,10 +61,12 @@
             -->
             <TextBlock Text="{Binding UpdateLastCheckedText}" Classes="fieldHint" Margin="0,0,0,10"
                        AutomationProperties.Name="更新の最終確認日時" />
-            <CheckBox Classes="settingRow" Content="起動時に更新を確認する" IsChecked="{Binding UpdateCheckOnStartup}"
+            <CheckBox Classes="settingRow hinted" Content="起動時に更新を確認する" IsChecked="{Binding UpdateCheckOnStartup}"
                       AutomationProperties.Name="起動時に更新を確認する"
                       local:HelpTip.Standard="Graftを起動するたびにGitHubへ新しいバージョンが無いか確認します（テーマ変更・データ保存先の移動・更新の適用後などGraft自身が再起動したときは除きます）。既定はオンです。"
                       local:HelpTip.Detailed="オンにすると（既定）、利用者がGraftを起動するたびに、GitHub（下の「チェック先URL」）へ新しいバージョンが無いか問い合わせます。見つかった場合はダイアログで知らせ、同意した場合のみダウンロードが始まります（下の「確認せずに自動で更新する」をオンにした場合を除き、無断でダウンロードされることはありません）。ただし、テーマ変更・データ保存先の移動・自動更新の適用後などGraft自身が自己再起動して起動したときは、この設定がオンでも確認しません（利用者が意図した起動ではないため）。オフにしても、下の「今すぐ更新を確認」はいつでも使えます。確認・ダウンロードのとき以外、Graftは外部と通信しません。" />
+            <TextBlock Text="Graft を起動するたびに、新しい版があるかを GitHub に問い合わせます（Graft が自分で再起動したときは除きます）。"
+                       Classes="settingHint indented" />
             <!--
                 機能追加（1.0.25）: 確認なしの自動更新。既定はオフ。「起動時に更新を確認する」がオフの
                 間は、起動時には確認自体が行われず意味を持たないので無効表示にし、理由をすぐ下に
@@ -70,16 +75,19 @@
                 手動の「今すぐ更新を確認」は、この設定に関わらず常に確認ダイアログを出す。
                 動作の詳細はSettingsViewModel.AutoUpdate.cs・Core/Update/AutoUpdatePolicy.cs参照。
             -->
-            <CheckBox Classes="settingRow" Content="確認せずに自動で更新する" IsChecked="{Binding UpdateAutoInstall}"
+            <CheckBox Classes="settingRow hinted" Content="確認せずに自動で更新する" IsChecked="{Binding UpdateAutoInstall}"
                       IsEnabled="{Binding IsUpdateAutoInstallAvailable}"
                       AutomationProperties.Name="確認せずに自動で更新する"
                       local:HelpTip.Standard="新しいバージョンが見つかったとき、確認ダイアログを出さずに自動でダウンロードして入れ替えます。再起動は勝手にしません。既定はオフです。"
                       local:HelpTip.Detailed="オンにすると、起動時の更新確認で新しいバージョンが見つかったとき、確認ダイアログを出さずに裏で自動でダウンロードし、検証したうえでファイルを入れ替えます。入れ替えが済んでも再起動は勝手にしません。画面下のステータスバーに「Graft を x.y.z に更新しました」と知らせ、「今すぐ再起動」を押すか、次にGraftを起動したときから新しい版になります（再起動のときは、未保存の変更があれば先に確認します）。配布物の整合性（SHA256）を照合できないとき、更新の確認先を既定から変更しているとき、お使いのOSやフォルダの場所の都合で自分で入れ替えられないときは、自動では進めず、これまでどおりダイアログで確認します。失敗したときはいまのバージョンのまま動作を続け、控えめに知らせます（ログにも理由が残ります）。「今すぐ更新を確認」から確認したときは、この設定に関わらず必ずダイアログで確認します。既定はオフです。「起動時に更新を確認する」がオフのときは確認自体が行われないため、この設定は使えません。" />
+            <TextBlock Text="起動時の確認で新しい版が見つかると、確認せずにダウンロードして入れ替えます（自動で進められないときは確認します）。再起動はしません。"
+                       Classes="settingHint indented" />
             <TextBlock Text="「起動時に更新を確認する」がオフのため、この設定は使われません。"
                        Classes="fieldHint" IsVisible="{Binding !IsUpdateAutoInstallAvailable}"
                        TextWrapping="Wrap" Margin="0,0,0,6" />
-            <StackPanel Margin="0,0,0,10">
-                <TextBlock Text="チェック先URL" Margin="0,0,0,4" />
+            <StackPanel Classes="settingItem">
+                <TextBlock Text="チェック先URL" Classes="settingLabel" />
+                <TextBlock Text="更新を問い合わせる先です。通常は変える必要はありません。" Classes="settingHint" Margin="0,2,0,4" />
                 <TextBox Text="{Binding UpdateCheckUrl, UpdateSourceTrigger=LostFocus}"
                          local:TextBoxCommitBehavior.CommitOnEnter="True"
                          AutomationProperties.Name="更新のチェック先URL"
@@ -110,9 +118,8 @@
                 実処理はSettingsViewModel.DataDirectory.cs（DataContextはTabItem経由で継承する
                 SettingsViewModel）にまとめている。
             -->
-            <TextBlock Text="ログ" FontSize="{DynamicResource PaneHeadingFontSize}"
-                       FontWeight="{DynamicResource PaneHeadingFontWeight}" Margin="0,0,0,8" />
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <TextBlock Text="ログ" Classes="sectionHeading" />
+            <StackPanel Orientation="Horizontal">
                 <Button Content="ログフォルダを開く" Command="{Binding OpenLogsFolderCommand}" Margin="0,0,8,0"
                         AutomationProperties.Name="ログフォルダを開く"
                         local:HelpTip.Standard="ログファイル（logs/）が入っているフォルダをファイルマネージャで開きます。"
@@ -130,8 +137,7 @@
                 （OpenSourceLicensesWindow）へ切り出し、ここには導線のボタンのみを置く
                 （調査方法・確認できたことの詳細はOpenSourceLicensesWindow.axaml.csのコメント参照）。
             -->
-            <TextBlock Text="使用ライブラリのライセンス表記" FontSize="{DynamicResource PaneHeadingFontSize}"
-                       FontWeight="{DynamicResource PaneHeadingFontWeight}" Margin="0,0,0,8" />
+            <TextBlock Text="使用ライブラリのライセンス表記" Classes="sectionHeading" />
             <Button Content="オープンソースライセンスを表示" Click="OnShowLicensesClicked"
                     HorizontalAlignment="Left"
                     AutomationProperties.Name="オープンソースライセンスを表示"

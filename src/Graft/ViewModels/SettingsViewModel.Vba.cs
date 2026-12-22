@@ -61,10 +61,24 @@ public sealed partial class SettingsViewModel
     public bool VbaPullBeforeDryRun { get => _vbaPullBeforeDryRun; set => SetEditableProperty(ref _vbaPullBeforeDryRun, value); }
 
     /// <summary>COM の再試行の上限（ミリ秒。<c>Vba.ComTimeoutMs</c>）。範囲 1000〜30000。</summary>
-    public string VbaComTimeoutMsText { get => _vbaComTimeoutMsText; set => SetEditableProperty(ref _vbaComTimeoutMsText, value); }
+    public string VbaComTimeoutMsText
+    {
+        get => _vbaComTimeoutMsText;
+        set { if (SetEditableProperty(ref _vbaComTimeoutMsText, value)) OnPropertyChanged(nameof(VbaComTimeoutSecText)); }
+    }
+
+    /// <summary>画面の欄（秒）。保存する値は <see cref="VbaComTimeoutMsText"/>（ミリ秒）のまま。</summary>
+    public string VbaComTimeoutSecText { get => MsToSecondsText(_vbaComTimeoutMsText); set => VbaComTimeoutMsText = SecondsToMsText(value); }
 
     /// <summary>COM 呼び出し全体の時間切れ（ミリ秒。<c>Vba.CallTimeoutMs</c>）。範囲 5000〜120000。</summary>
-    public string VbaCallTimeoutMsText { get => _vbaCallTimeoutMsText; set => SetEditableProperty(ref _vbaCallTimeoutMsText, value); }
+    public string VbaCallTimeoutMsText
+    {
+        get => _vbaCallTimeoutMsText;
+        set { if (SetEditableProperty(ref _vbaCallTimeoutMsText, value)) OnPropertyChanged(nameof(VbaCallTimeoutSecText)); }
+    }
+
+    /// <summary>画面の欄（秒）。保存する値は <see cref="VbaCallTimeoutMsText"/>（ミリ秒）のまま。</summary>
+    public string VbaCallTimeoutSecText { get => MsToSecondsText(_vbaCallTimeoutMsText); set => VbaCallTimeoutMsText = SecondsToMsText(value); }
 
     /// <summary>
     /// コンテキスト収集・依頼文コピーでブックの情報（シート・テーブル・名前・見出し・参照設定）を取る
@@ -114,7 +128,14 @@ public sealed partial class SettingsViewModel
     public string VbaWorkbookBackupMaxTotalMBText { get => _vbaWorkbookBackupMaxTotalMBText; set => SetEditableProperty(ref _vbaWorkbookBackupMaxTotalMBText, value); }
 
     /// <summary>ブックの保存・開き直しの時間切れ（ミリ秒。<c>Vba.WorkbookSaveOpenTimeoutMs</c>）。範囲 30000〜600000。</summary>
-    public string VbaWorkbookSaveOpenTimeoutMsText { get => _vbaWorkbookSaveOpenTimeoutMsText; set => SetEditableProperty(ref _vbaWorkbookSaveOpenTimeoutMsText, value); }
+    public string VbaWorkbookSaveOpenTimeoutMsText
+    {
+        get => _vbaWorkbookSaveOpenTimeoutMsText;
+        set { if (SetEditableProperty(ref _vbaWorkbookSaveOpenTimeoutMsText, value)) OnPropertyChanged(nameof(VbaWorkbookSaveOpenTimeoutSecText)); }
+    }
+
+    /// <summary>画面の欄（秒）。保存する値は <see cref="VbaWorkbookSaveOpenTimeoutMsText"/>（ミリ秒）のまま。</summary>
+    public string VbaWorkbookSaveOpenTimeoutSecText { get => MsToSecondsText(_vbaWorkbookSaveOpenTimeoutMsText); set => VbaWorkbookSaveOpenTimeoutMsText = SecondsToMsText(value); }
 
     /// <summary>読み込んだ設定を編集用プロパティへ映す（<c>PopulateEditableFields</c> から呼ぶ）。</summary>
     private void PopulateVbaFields(Settings s)
@@ -164,4 +185,56 @@ public sealed partial class SettingsViewModel
         WorkbookBackupMaxTotalMB = ParseInt(_vbaWorkbookBackupMaxTotalMBText),
         WorkbookSaveOpenTimeoutMs = ParseInt(_vbaWorkbookSaveOpenTimeoutMsText),
     };
+
+    // 【待ち時間は画面では秒】 settings.json のキー・単位はミリ秒のまま変えず、画面の文字列だけを換算する。
+    // ミリ秒÷1000 は小数3桁で必ず表しきれるので、1234 ミリ秒のような端数の値も「開いて閉じただけ」では変わらない。
+    // 数として読めない入力はそのまま持ち、保存前の検証（範囲外）に任せる（黙って直さない）。
+    private static string MsToSecondsText(string msText)
+        => int.TryParse(msText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ms)
+            ? (ms / 1000m).ToString("0.###", CultureInfo.InvariantCulture)
+            : msText;
+
+    private static string SecondsToMsText(string? secondsText)
+    {
+        const NumberStyles Style = NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite
+            | NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+        if (!decimal.TryParse(secondsText, Style, CultureInfo.InvariantCulture, out var seconds)) return secondsText ?? string.Empty;
+
+        // 桁あふれする大きな値は、範囲外として扱える端の値へ寄せる（そのまま持つとミリ秒の値として読まれる）。
+        var ms = Math.Abs(seconds) > 1_000_000_000m ? int.MaxValue : Math.Clamp(Math.Round(seconds * 1000m), int.MinValue, int.MaxValue);
+        return ((int)ms).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// 「詳しい調整」の中の欄に検証の問題があるか。パネル（VbaSettingsView）が、閉じたままの欄を開くために見る。
+    /// VBA 連携で検証に引っかかるのは数値の欄だけで、数値の欄はすべて「詳しい調整」の中にある。
+    /// </summary>
+    public bool HasVbaDetailIssue { get; private set; }
+
+    private void UpdateVbaDetailIssue(IEnumerable<GraftIssue> issues)
+    {
+        HasVbaDetailIssue = issues.Any(i => i.Detail?.StartsWith("vba.", StringComparison.Ordinal) == true);
+        // 値が同じでも知らせる（利用者が折りたたんだあと、同じ誤りがもう一度出たときにも開くため）。
+        OnPropertyChanged(nameof(HasVbaDetailIssue));
+    }
+
+    /// <summary>
+    /// 保存前の検証の文言のうち、待ち時間の3欄のものは、画面の単位（秒）で言い直す。
+    /// 元の文言は settings.json のキーとミリ秒で書かれていて、秒の欄に打った値と合わないため。
+    /// </summary>
+    private GraftIssue ToScreenUnits(GraftIssue issue)
+    {
+        var detail = issue.Detail ?? string.Empty;
+        string? text =
+            detail.StartsWith("vba.callTimeoutMs ", StringComparison.Ordinal) && detail.Contains("未満", StringComparison.Ordinal)
+                ? "「呼び出し全体の時間切れ」は「再試行の上限」以上の秒数にしてください。"
+            : detail.StartsWith("vba.comTimeoutMs ", StringComparison.Ordinal)
+                ? $"「再試行の上限」は 1〜30 秒の範囲で指定してください（入力: {VbaComTimeoutSecText}）。"
+            : detail.StartsWith("vba.callTimeoutMs ", StringComparison.Ordinal)
+                ? $"「呼び出し全体の時間切れ」は 5〜120 秒の範囲で指定してください（入力: {VbaCallTimeoutSecText}）。"
+            : detail.StartsWith("vba.workbookSaveOpenTimeoutMs ", StringComparison.Ordinal)
+                ? $"「ブックの保存・開き直しの時間切れ」は 30〜600 秒の範囲で指定してください（入力: {VbaWorkbookSaveOpenTimeoutSecText}）。"
+            : null;
+        return text is null ? issue : issue with { Detail = text + "この値は保存されていません。" };
+    }
 }

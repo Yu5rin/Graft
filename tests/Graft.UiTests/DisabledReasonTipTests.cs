@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Graft.UiTests.TestSupport;
+using Graft.Views;
 
 namespace Graft.UiTests;
 
@@ -14,6 +15,9 @@ namespace Graft.UiTests;
 /// </summary>
 public class DisabledReasonTipTests
 {
+    // 説明の詳しさはアプリ全体の静的な状態なので、ほかのテストが残した値に頼らない。
+    private static void UseStandardTips() => HelpTip.SetLevel(TooltipDetailLevel.Standard);
+
     private static string TipText(Control c)
         => (ToolTip.GetTip(c) as TextBlock)?.Text ?? string.Empty;
 
@@ -25,6 +29,7 @@ public class DisabledReasonTipTests
     public async Task プロジェクト未選択の理由()
     {
         using var h = await ShellHarness.CreateAsync(withWindow: true).ConfigureAwait(true);
+        UseStandardTips();
         var names = new[] { "適用を実行", "AIに渡すファイルを選ぶ", "既定の依頼文をコピー", "依頼文のテンプレートを選んでコピー" };
 
         // バインディングの反映は低い優先度で遅れるため、ツールチップが揃うまで待つ。
@@ -49,6 +54,7 @@ public class DisabledReasonTipTests
     public async Task 未解析の理由()
     {
         using var h = await ShellHarness.CreateAsync(withWindow: true).ConfigureAwait(true);
+        UseStandardTips();
         await h.RegisterProjectAsync().ConfigureAwait(true);
         Dispatcher.UIThread.RunJobs();
         // 上のテストと同じ理由で、4つのボタンの文言が「先に解析してください」で揃うまで待つ。
@@ -74,6 +80,7 @@ public class DisabledReasonTipTests
     public async Task 有効なら理由は出ない()
     {
         using var h = await ShellHarness.CreateAsync(withWindow: true).ConfigureAwait(true);
+        UseStandardTips();
         await File.WriteAllTextAsync(h.ProjectPath("a.txt"), "1行目\n2行目\n").ConfigureAwait(true);
         await h.RegisterProjectAsync().ConfigureAwait(true);
         await h.ParseAsync("a.txt", "2行目", "2行目（変更後）").ConfigureAwait(true);

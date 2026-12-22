@@ -204,6 +204,10 @@ public class SettingsAutoSaveTests : IDisposable
             var reloaded = await new SettingsStore(appPaths).LoadAsync();
             return reloaded.Value.TooltipDetail == "off";
         });
+
+        // HelpTipの詳しさはアプリ全体の静的な状態。「オフ」のまま残すと、後に実行される
+        // ボタンの説明を見るテストが空の説明を受け取って失敗する（順序しだいで起きた）。
+        HelpTip.SetLevel(TooltipDetailLevel.Standard);
     }
 
     [AvaloniaFact(DisplayName = "「既定に戻す」は確認ダイアログを経て、settings.jsonのみを既定値に戻しprojects.jsonは変更しない")]

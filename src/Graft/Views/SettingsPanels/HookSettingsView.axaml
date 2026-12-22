@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Graft.ViewModels"
              xmlns:views="clr-namespace:Graft.Views"
+             xmlns:panels="clr-namespace:Graft.Views.SettingsPanels"
              x:Class="Graft.Views.SettingsPanels.HookSettingsView"
              x:Name="Root"
              AutomationProperties.Name="適用後に実行するコマンド設定">
@@ -44,12 +45,15 @@
                     <TextBlock Text="対象プロジェクト" Classes="settingLabel" />
                     <TextBlock Text="コマンドはプロジェクトごとに登録します。リンターやフォーマッタなど、適用の直後に自動で実行したいものを書きます。コマンドは実際にファイルを書き換えられるため、内容をよく確認してから登録してください。" Classes="settingHint" />
                 </StackPanel>
-                <ComboBox Grid.Column="1" Classes="medium" ItemsSource="{Binding Projects}"
+                <Panel Grid.Column="1" VerticalAlignment="Center">
+                <ComboBox Classes="medium" ItemsSource="{Binding Projects}"
                           ItemTemplate="{StaticResource NameItemTemplate}"
                           SelectedItem="{Binding SelectedProject}"
                           AutomationProperties.Name="コマンドの対象プロジェクト"
                           views:HelpTip.Standard="どのプロジェクトのコマンド一覧を編集するかを選びます。コマンドはプロジェクトごとに登録します。"
                           views:HelpTip.Detailed="適用後に実行するコマンド（パッチ適用が成功した直後に自動実行するコマンド）は、プロジェクトごとに別々に登録されます。ここで選んだプロジェクトの一覧が下に表示され、追加・編集した内容もそのプロジェクトへ保存されます。" />
+                    <panels:ProjectPlaceholder ProjectCount="{Binding Projects.Count}" Selected="{Binding SelectedProject}" />
+                </Panel>
             </Grid>
         </StackPanel>
 
@@ -62,7 +66,9 @@
         -->
         <Grid Grid.Row="1" MinHeight="320" ColumnDefinitions="280,Auto,*">
 
+            <!-- 0件のときは一覧と境目を隠し、空の案内が区切りをまたがないようにする。 -->
             <ListBox Grid.Column="0" ItemsSource="{Binding Hooks}" SelectedItem="{Binding SelectedHook}"
+                     IsVisible="{Binding !!Hooks.Count}"
                      AutomationProperties.Name="適用後に実行するコマンド一覧"
                      views:HelpTip.Standard="登録済みの適用後に実行するコマンドの一覧です。選ぶと右側に内容が表示され、編集できます。"
                      views:HelpTip.Detailed="このプロジェクトに登録されている適用後に実行するコマンドの一覧です。右側の文字は、失敗したときの挙動（右の「失敗したとき」参照）です。クリックすると右側に詳細が表示され、名前・コマンド・失敗したときの扱いを編集できます。">
@@ -78,7 +84,8 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="Transparent" />
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="Transparent"
+                          IsVisible="{Binding !!Hooks.Count}" />
 
             <Grid Grid.Column="2" DataContext="{Binding SelectedHook}" Margin="8,0,0,0"
                   IsVisible="{Binding Converter={x:Static views:Converters.NotNull}}"
@@ -92,21 +99,24 @@
                          AutomationProperties.Name="実行コマンド"
                          views:HelpTip.Standard="適用成功後に実行するコマンドです。プロジェクトのルートフォルダを作業ディレクトリとして実行されます。"
                          views:HelpTip.Detailed="パッチの適用が成功した直後に、シェル（コマンドプロンプトやターミナルと同じ仕組み）で実行されるコマンドです。プロジェクトのルートフォルダを作業ディレクトリとして実行されます（例:「npm run lint」「dotnet format」）。ここに書いたコマンドは実際にファイルを書き換えたり削除したりできてしまうため、内容をよく理解しているコマンドだけを登録してください。実行に失敗した場合の扱いは、下の「失敗したとき」で選べます。" />
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+                <!-- 固定の幅にすると、狭い窓で右側（開く矢印）が切れるので、上限だけ決めて縮むようにする。 -->
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="0,0,0,8">
                     <TextBlock Text="失敗したとき" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ComboBox Classes="medium" ItemsSource="{Binding DataContext.Hooks.OnFailureOptions, ElementName=Root}"
+                    <ComboBox Grid.Column="1" MaxWidth="220" HorizontalAlignment="Stretch" ItemsSource="{Binding DataContext.Hooks.OnFailureOptions, ElementName=Root}"
                               ItemTemplate="{StaticResource LabelItemTemplate}"
                               SelectedValueBinding="{Binding Value}" SelectedValue="{Binding OnFailure}"
                               AutomationProperties.Name="コマンドが失敗したときの扱い"
                               views:HelpTip.Standard="上のコマンドが失敗（0以外の終了コードやタイムアウト）したときに、どう扱うかを選びます。"
                               views:HelpTip.Detailed="上のコマンドがエラー終了したり、上の「コマンドの制限時間」を超えて応答が無かったりした場合の扱いを選びます。いずれの場合も、既に成功しているファイルへの適用結果そのものが取り消されることはありません（コマンドはあくまで適用後のおまけの処理です）。選べる扱いは、「記録のみ」「警告表示」「適用の取り消しを確認する」「自動で適用を取り消す」の4つです（取り消すと、この適用で書き換えたファイルは適用前の状態に戻ります）。" />
-                </StackPanel>
+                </Grid>
                 <TextBlock Grid.Row="3" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
                            FontSize="{DynamicResource CaptionFontSize}"
                            Text="コマンドは、プロジェクトのルートフォルダを作業フォルダとして実行します。制限時間は上の「コマンドの制限時間」に従います。" />
             </Grid>
 
             <!--
+                追加ボタンは、0件のときはこの案内の中の1つだけにする（下の段のものは隠す）。
+
                 項目6: コマンドが1件も無いと、左のListBoxは空箱、右の編集フォームは
                 SelectedHookがnullで丸ごと非表示になり、タブのほぼ全面が「何をする画面か
                 分からない空白」になっていた（実機Xvfbで確認済み）。他の一覧
@@ -123,22 +133,27 @@
                                   State="{Binding Hooks.Count, Converter={x:Static views:Converters.CountToEmptyState}}" />
         </Grid>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+        <WrapPanel Grid.Row="2" Margin="0,8,0,0">
             <Button Content="コマンドを追加" Command="{Binding AddCommand}" Margin="0,0,8,0"
+                    IsVisible="{Binding !!Hooks.Count}"
                     AutomationProperties.Name="コマンドを追加"
                     views:HelpTip.Standard="新しい適用後に実行するコマンドを1件、空の内容で追加します。"
-                    views:HelpTip.Detailed="名前・コマンドが空の新しいコマンドを一覧に追加し、右側の編集欄で内容を書けるようにします。書いたら「保存」を押すまでprojects.jsonへは確定しません。" />
+                    views:HelpTip.Detailed="名前・コマンドが空の新しいコマンドを一覧に追加し、右側の編集欄で内容を書けるようにします。書いたら「保存」を押すまでprojects.jsonへは確定しません。実行されるコマンドなので、打ちかけは自動保存しません。" />
             <Button Content="コマンドを削除" Command="{Binding DeleteCommand}" Margin="0,0,8,0"
+                    IsVisible="{Binding !!Hooks.Count}"
                     AutomationProperties.Name="コマンドを削除"
                     views:HelpTip.Standard="選んだコマンドを一覧から削除します。"
-                    views:HelpTip.Detailed="選択中のコマンドを一覧から削除します。「保存」を押すまでは取り消せますが、保存すると元に戻せません。過去に実行されたコマンドの結果（コマンドによる変更）自体には影響しません。" />
+                    views:HelpTip.Detailed="選択中のコマンドを一覧から削除します。確認のあとすぐに保存するため、元に戻せません（ほかのコマンドの保存していない編集は、そのまま残ります）。過去に実行されたコマンドの結果（コマンドによる変更）自体には影響しません。" />
             <Button Content="保存" Command="{Binding SaveCommand}" Margin="0,0,8,0"
                     AutomationProperties.Name="適用後に実行するコマンドを保存"
                     views:HelpTip.Standard="ここまでの追加・編集・削除をprojects.jsonへ書き込みます。"
-                    views:HelpTip.Detailed="このタブでのコマンドの追加・編集・削除は、このボタンを押すまで確定しません（他のタブの即時反映方式とは異なります）。押すとprojects.jsonへ保存され、以降このプロジェクトを適用するたびに反映されます。" />
-            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center"
+                    views:HelpTip.Detailed="このタブでのコマンドの追加と編集は、このボタンを押すまで確定しません（他のタブの自動保存とは異なります）。保存していないまま対象を切り替えたり画面を閉じたりすると、保存するかを確認します。押すとprojects.jsonへ保存され、以降このプロジェクトを適用するたびに反映されます。" />
+            <TextBlock Text="未保存の変更があります" VerticalAlignment="Center" Margin="0,0,8,0"
+                       Foreground="{DynamicResource StateWarn}" IsVisible="{Binding HasUnsavedChanges}"
+                       AutomationProperties.Name="コマンドに未保存の変更があります" />
+            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondary}" Margin="8,0,0,0" />
-        </StackPanel>
+        </WrapPanel>
     </Grid>
     </Grid>
 </UserControl>

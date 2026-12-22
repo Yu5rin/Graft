@@ -30,6 +30,11 @@ public sealed class PromptTemplateViewModel : ObservableObject
     private string? _statusMessage;
     private GraftIssue? _errorIssue;
 
+    // templates.json への書き込みを1本に並べる。自動保存は欄を離れるたびに始まるので、前の書き込みが
+    // 終わる前に次が来ることがある。並べたうえで「書く内容はゲートの中で組み立てる」ことで、
+    // 後から書く回が必ず前の回の結果を含み、古い内容で上書きしないようにする。
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
+
     public PromptTemplateViewModel(
         AppPaths appPaths, ProjectStore projectStore, IDialogService dialogService, Settings initialSettings, IUiServices ui)
     {
@@ -48,7 +53,7 @@ public sealed class PromptTemplateViewModel : ObservableObject
 
         AddCommand = new AsyncRelayCommand(AddAsync, context: "テンプレートの追加");
         DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => _selectedTemplate is { IsBuiltIn: false }, context: "テンプレートの削除");
-        SaveEditCommand = new AsyncRelayCommand(SaveEditAsync, () => _selectedTemplate is { IsBuiltIn: false }, context: "テンプレートの保存");
+        DuplicateCommand = new AsyncRelayCommand(DuplicateAsync, () => _selectedTemplate is not null, context: "テンプレートの複製");
         CopyCommand = new AsyncRelayCommand(CopyAsync, () => _selectedProject is not null, context: "テンプレートのコピー");
         SetAsProjectDefaultCommand = new AsyncRelayCommand(
             SetAsProjectDefaultAsync, () => _selectedProject is not null && _selectedTemplate is not null,
@@ -61,7 +66,7 @@ public sealed class PromptTemplateViewModel : ObservableObject
 
     public AsyncRelayCommand AddCommand { get; }
     public AsyncRelayCommand DeleteCommand { get; }
-    public AsyncRelayCommand SaveEditCommand { get; }
+    public AsyncRelayCommand DuplicateCommand { get; }
     public AsyncRelayCommand CopyCommand { get; }
     public AsyncRelayCommand SetAsProjectDefaultCommand { get; }
 
@@ -74,7 +79,12 @@ public sealed class PromptTemplateViewModel : ObservableObject
     public TemplateEntry? SelectedTemplate
     {
         get => _selectedTemplate;
-        set => SetProperty(ref _selectedTemplate, value, RaiseCommandStates);
+        set
+        {
+            var previous = _selectedTemplate;
+            if (!SetProperty(ref _selectedTemplate, value, RaiseCommandStates)) return;
+            LeaveEntry(previous);
+        }
     }
 
     /// <summary>4.8.1: コピーボタンの初回用／継続用トグル。既定テンプレート2件の間を切り替える。</summary>
@@ -115,6 +125,10 @@ public sealed class PromptTemplateViewModel : ObservableObject
     {
         var loaded = await _templateStore.LoadAsync(ct).ConfigureAwait(true);
         ErrorIssue = loaded.Errors.FirstOrDefault();
+        // 開き直しは「保存されている内容から始め直す」こと。先に選択を外すと、前の画面で破棄した
+        // 入力が自動保存に乗らないよう、選択中の項目を黙って手放せる。
+        _selectedTemplate = null;
+        OnPropertyChanged(nameof(SelectedTemplate));
         Templates.Clear();
         foreach (var template in loaded.Value)
         {
@@ -163,10 +177,41 @@ public sealed class PromptTemplateViewModel : ObservableObject
 
         var template = new PromptTemplate { Id = $"custom-{Guid.NewGuid():N}", Name = name, Body = string.Empty };
         var entry = new TemplateEntry(template);
+        if (!await AddEntryAsync(entry, "追加").ConfigureAwait(true)) return;
+        StatusMessage = "テンプレートを追加しました。本文を書くと、欄を離れたときに自動で保存します。";
+    }
+
+    /// <summary>
+    /// 選んでいるテンプレート（組み込みでも自作でも）を、自作のテンプレートとして写す。
+    /// 組み込みは読み取り専用なので、手を加えたいときの入口になる（観点のタブの「複製」と同じ）。
+    /// </summary>
+    private async Task DuplicateAsync()
+    {
+        if (_selectedTemplate is not { } source) return;
+        var entry = new TemplateEntry(source.Source with
+        {
+            Id = $"custom-{Guid.NewGuid():N}",
+            Name = source.Name + "（複製）",
+            Body = source.Body,
+            IsBuiltIn = false,
+        });
+        if (!await AddEntryAsync(entry, "複製").ConfigureAwait(true)) return;
+        await RecomputeEstimatesAsync().ConfigureAwait(true);
+        StatusMessage = $"「{source.Name}」を複製しました。";
+    }
+
+    private async Task<bool> AddEntryAsync(TemplateEntry entry, string operation)
+    {
         Templates.Add(entry);
-        await PersistCustomTemplatesAsync().ConfigureAwait(true);
+        if (!await PersistAsync(operation).ConfigureAwait(true))
+        {
+            // 書けなかったものを一覧に残すと、「追加された」ように見えて、設定を閉じると消える。
+            Templates.Remove(entry);
+            return false;
+        }
+
         SelectedTemplate = entry;
-        StatusMessage = "テンプレートを追加しました。";
+        return true;
     }
 
     private async Task DeleteAsync()
@@ -177,19 +222,69 @@ public sealed class PromptTemplateViewModel : ObservableObject
             .ConfigureAwait(true);
         if (!confirmed) return;
 
+        var index = Templates.IndexOf(entry);
         Templates.Remove(entry);
-        await PersistCustomTemplatesAsync().ConfigureAwait(true);
+        if (!await PersistAsync("削除").ConfigureAwait(true))
+        {
+            Templates.Insert(Math.Min(index, Templates.Count), entry);
+            SelectedTemplate = entry;
+            return;
+        }
+
         SelectedTemplate = Templates.FirstOrDefault();
         StatusMessage = "テンプレートを削除しました。";
     }
 
-    private async Task SaveEditAsync()
+    /// <summary>
+    /// 自作テンプレート1件の打ちかけを保存する（欄を離れた・別の項目へ移った・画面を閉じる）。
+    /// 変わっていなければ何もしない。書けたら（または書くものが無ければ）true。
+    /// 編集欄の文字は書き換えない（カーソル位置が飛ばないように）。
+    /// </summary>
+    public async Task<bool> CommitAsync(TemplateEntry? entry)
     {
-        if (_selectedTemplate is not { IsBuiltIn: false } entry) return;
-        entry.UpdateSource(entry.Source with { Name = entry.Name, Body = entry.Body });
-        await PersistCustomTemplatesAsync().ConfigureAwait(true);
-        await RecomputeEstimatesAsync().ConfigureAwait(true);
-        StatusMessage = "テンプレートを保存しました。";
+        if (entry is not { IsBuiltIn: false }) return true;
+
+        await _saveGate.WaitAsync().ConfigureAwait(true);
+        try
+        {
+            // 削除済み・読み直し済みの項目は書かない。変更の有無はゲートの中で見る（待つ間に保存されうる）。
+            if (!Templates.Contains(entry) || !entry.IsDirty) return true;
+
+            var updated = entry.Source with { Name = entry.Name, Body = entry.Body };
+            if (!await WriteAsync(Templates.Select(e => ReferenceEquals(e, entry) ? updated : e.Source), "保存").ConfigureAwait(true))
+            {
+                entry.Problem = StatusMessage;
+                return false;
+            }
+
+            entry.MarkSaved(updated);
+            StatusMessage = "テンプレートを保存しました。";
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+
+        // 数え直しはファイルを集め直すので時間がかかる。保存の順番待ち（ゲート）の外で、待たずに行う
+        // （待つと、画面を閉じる操作が大きいプロジェクトで数秒止まる）。
+        _ = SafeHandler.RunAsync("トークン数の見積もり", RecomputeEstimatesAsync);
+        return true;
+    }
+
+    /// <summary>画面を閉じる前に、打ちかけをすべて保存する。書けずに残った項目を返す。</summary>
+    public async Task<IReadOnlyList<TemplateEntry>> FlushAsync()
+    {
+        foreach (var entry in Templates.Where(e => !e.IsBuiltIn).ToList())
+        {
+            await CommitAsync(entry).ConfigureAwait(true);
+        }
+        return Templates.Where(e => e.IsDirty).ToList();
+    }
+
+    private void LeaveEntry(TemplateEntry? previous)
+    {
+        if (previous is null || !previous.IsDirty) return;
+        _ = SafeHandler.RunAsync("テンプレートの保存", () => CommitAsync(previous));
     }
 
     private async Task CopyAsync()
@@ -197,6 +292,8 @@ public sealed class PromptTemplateViewModel : ObservableObject
         if (_selectedProject is null) return;
         var target = ResolveCopyTarget();
         if (target is null) return;
+        // 画面に見えている文面をコピーするため、打ちかけがあれば先に保存する。
+        if (!await CommitAsync(target).ConfigureAwait(true)) return;
 
         var rendered = await RenderForCopyAsync(_selectedProject, target).ConfigureAwait(true);
         if (!rendered.IsSuccess)
@@ -270,7 +367,8 @@ public sealed class PromptTemplateViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            foreach (var entry in Templates)
+            // 展開を待つ間に追加・削除されても列挙が壊れないよう、写しを回す。
+            foreach (var entry in Templates.ToList())
             {
                 var rendered = await RenderForCopyAsync(_selectedProject, entry).ConfigureAwait(true);
                 entry.EstimatedTokens = rendered.IsSuccess
@@ -284,16 +382,58 @@ public sealed class PromptTemplateViewModel : ObservableObject
         }
     }
 
-    private async Task PersistCustomTemplatesAsync()
+    private async Task<bool> PersistAsync(string operation)
     {
-        var all = Templates.Select(e => e.Source).ToList();
-        await _templateStore.SaveAsync(all).ConfigureAwait(true);
+        await _saveGate.WaitAsync().ConfigureAwait(true);
+        try
+        {
+            return await WriteAsync(Templates.Select(e => e.Source), operation).ConfigureAwait(true);
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// templates.json へ書く。<b>書けたときだけ true</b>。読めなかったファイルは JsonFileStore が黙って
+    /// 上書きを見送るため、先に確かめて「保存できていない」と伝える（黙って成功扱いにしない）。
+    /// </summary>
+    private async Task<bool> WriteAsync(IEnumerable<PromptTemplate> templates, string operation)
+    {
+        var all = templates.ToList();
+        GraftIssue? issue = null;
+        if (new JsonFileStore().IsWriteProtected(_templateStore.TemplatesFilePath))
+        {
+            issue = GraftResult<bool>.Fail(
+                ErrorCode.E402, "templates.json を読み取れなかったため、上書き保存しませんでした。",
+                path: _templateStore.TemplatesFilePath).Errors.FirstOrDefault();
+        }
+        else
+        {
+            try
+            {
+                var saved = await _templateStore.SaveAsync(all).ConfigureAwait(true);
+                if (!saved.IsSuccess) issue = saved.Errors.FirstOrDefault();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                issue = GraftResult<bool>.Fail(
+                    ErrorCode.E402, ExceptionMessages.Describe(ex), path: _templateStore.TemplatesFilePath).Errors.FirstOrDefault();
+            }
+        }
+
+        ErrorIssue = issue;
+        if (issue is null) return true;
+
+        StatusMessage = $"テンプレートの{operation}ができませんでした（{issue.Code}）。templates.json に書けなかったため、変更は保存されていません。";
+        return false;
     }
 
     private void RaiseCommandStates()
     {
         DeleteCommand.RaiseCanExecuteChanged();
-        SaveEditCommand.RaiseCanExecuteChanged();
+        DuplicateCommand.RaiseCanExecuteChanged();
         CopyCommand.RaiseCanExecuteChanged();
         SetAsProjectDefaultCommand.RaiseCanExecuteChanged();
     }
@@ -336,6 +476,31 @@ public sealed class TemplateEntry : ObservableObject
         set => SetProperty(ref _body, value);
     }
 
+    /// <summary>まだ保存していない変更があるか。</summary>
+    public bool IsDirty => _name != Source.Name || _body != Source.Body;
+
+    private string? _problem;
+
+    /// <summary>保存できなかった理由。編集欄の近くに出す。無ければ null。</summary>
+    public string? Problem
+    {
+        get => _problem;
+        set => SetProperty(ref _problem, value);
+    }
+
+    /// <summary>
+    /// 保存できた内容を覚える。編集欄の値（<see cref="Name"/>・<see cref="Body"/>）には触れない。
+    /// 書いている間に打ち足された分は <see cref="IsDirty"/> のまま残り、次の保存に乗る。
+    /// </summary>
+    public void MarkSaved(PromptTemplate saved)
+    {
+        Source = saved;
+        Problem = null;
+    }
+
+    /// <summary>保存していない入力を捨てて、保存されている内容へ戻す。</summary>
+    public void Revert() => UpdateSource(Source);
+
     public int EstimatedTokens
     {
         get => _estimatedTokens;
@@ -353,6 +518,7 @@ public sealed class TemplateEntry : ObservableObject
         Source = updated;
         _name = updated.Name;
         _body = updated.Body;
+        Problem = null;
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Body));
     }

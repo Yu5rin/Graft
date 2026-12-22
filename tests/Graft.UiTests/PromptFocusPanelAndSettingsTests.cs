@@ -165,7 +165,7 @@ public class PromptFocusPanelAndSettingsTests : IDisposable
 
         vm.SelectedFocus.IsBuiltIn.Should().BeTrue();
         vm.SelectedFocus.IsEditable.Should().BeFalse();
-        vm.SaveEditCommand.CanExecute(null).Should().BeFalse();
+        vm.SelectedFocus.IsDirty.Should().BeFalse();
         vm.DeleteCommand.CanExecute(null).Should().BeFalse();
         vm.DuplicateCommand.CanExecute(null).Should().BeTrue("組み込みも複製はできる");
     }
@@ -192,7 +192,7 @@ public class PromptFocusPanelAndSettingsTests : IDisposable
         copy.Group = PromptFocusGroups.Mine;
         copy.Tooltip = "自分用の説明";
         copy.Body = "- 本文だけ（見出しが無い）";
-        await ShellHarness.ExecuteAsync(vm.SaveEditCommand).ConfigureAwait(true);
+        await vm.CommitAsync(copy).ConfigureAwait(true);
 
         copy.Source.Body.Should().Be("## 私の読みやすさ\n- 本文だけ（見出しが無い）", "先頭が「## 」でなければ名前の見出しを補う");
         var json = await File.ReadAllTextAsync(paths.FocusFilePath).ConfigureAwait(true);
@@ -241,12 +241,12 @@ public class PromptFocusPanelAndSettingsTests : IDisposable
 
         copy.Group = PromptFocusGroups.Vba;
         copy.VbaOnly = false;
-        await ShellHarness.ExecuteAsync(vm.SaveEditCommand).ConfigureAwait(true);
+        await vm.CommitAsync(copy).ConfigureAwait(true);
         vm.StatusMessage.Should().Contain("VBA 専用");
         copy.Source.Group.Should().NotBe(PromptFocusGroups.Vba, "保存されていない");
 
         copy.VbaOnly = true;
-        await ShellHarness.ExecuteAsync(vm.SaveEditCommand).ConfigureAwait(true);
+        await vm.CommitAsync(copy).ConfigureAwait(true);
         copy.Source.Group.Should().Be(PromptFocusGroups.Vba);
         copy.Source.VbaOnly.Should().BeTrue();
     }

@@ -127,6 +127,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _selectedMonospaceFontFamily = string.Empty;
     private bool _exportSettingsOnly = true;
     private string _jsonText = string.Empty;
+    private string _savedJsonText = string.Empty; // 保存されている内容を JSON にしたもの
     private string? _jsonParseError;
     private bool _isBusy;
     private string? _statusMessage;
@@ -399,7 +400,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>「AIへの依頼文をコピー」のOS全体のホットキー。空ならOS全体には登録しない。</summary>
     public string PromptHotkey { get => _promptHotkey; set => SetEditableProperty(ref _promptHotkey, value ?? string.Empty); }
     public string SelectedLogLevel { get => _selectedLogLevel; set => SetEditableProperty(ref _selectedLogLevel, value); }
-    public bool ClipboardWatchEnabled { get => _clipboardWatchEnabled; set => SetEditableProperty(ref _clipboardWatchEnabled, value); }
+    public bool ClipboardWatchEnabled
+    {
+        get => _clipboardWatchEnabled;
+        set { if (SetEditableProperty(ref _clipboardWatchEnabled, value)) OnPropertyChanged(nameof(IsClipboardDetailEnabled)); }
+    }
+
+    /// <summary>
+    /// 監視の下の3項目（知らせ方・自動解析・前面表示）を操作できるか。監視がオフの間はどれも使われないので
+    /// 無効にする（値は変えないので、オンに戻せば選んでいた状態のまま効く）。
+    /// </summary>
+    public bool IsClipboardDetailEnabled => IsClipboardWatchSupported && _clipboardWatchEnabled;
     public string SelectedClipboardAction { get => _selectedClipboardAction; set => SetEditableProperty(ref _selectedClipboardAction, value); }
     public bool ClipboardAutoParse { get => _clipboardAutoParse; set => SetEditableProperty(ref _clipboardAutoParse, value); }
     public bool ClipboardActivateOnDetect { get => _clipboardActivateOnDetect; set => SetEditableProperty(ref _clipboardActivateOnDetect, value); }
@@ -617,7 +628,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ExportSettingsOnly { get => _exportSettingsOnly; set => SetProperty(ref _exportSettingsOnly, value); }
 
     /// <summary>settings.json のjson直接編集タブの内容。</summary>
-    public string JsonText { get => _jsonText; set => SetProperty(ref _jsonText, value); }
+    public string JsonText
+    {
+        get => _jsonText;
+        set
+        {
+            if (SetProperty(ref _jsonText, value ?? string.Empty)) OnPropertyChanged(nameof(IsJsonDirty));
+        }
+    }
+
+    /// <summary>JSON の欄に、保存していない書き換えがあるか。</summary>
+    public bool IsJsonDirty => NormalizeNewLines(_jsonText) != NormalizeNewLines(_savedJsonText);
+
+    private static string NormalizeNewLines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     /// <summary>8.8: json直接編集タブの構文エラー表示。エラーが無ければ null。</summary>
     public string? JsonParseError { get => _jsonParseError; private set => SetProperty(ref _jsonParseError, value); }
@@ -826,8 +849,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             foreach (var issue in validated.Issues)
             {
-                ValidationIssues.Add(issue);
+                ValidationIssues.Add(ToScreenUnits(issue));
             }
+            UpdateVbaDetailIssue(validated.Issues);
             StatusMessage = "入力値に誤りがあるため、保存していません。";
             return;
         }
@@ -842,7 +866,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             // LoadAsyncで読み直す必要はない。そのままGraftResult.Okで包み、明示保存
             // （SaveJsonAsync）と同じApplyLoadedResultAsyncへ渡して、_settings・
             // ValidationIssues・JsonText（JSONタブへの反映）・Templatesへの反映を1本化する。
-            await ApplyLoadedResultAsync(GraftResult<Settings>.Ok(candidate)).ConfigureAwait(true);
+            await ApplyLoadedResultAsync(GraftResult<Settings>.Ok(candidate), keepJsonEdit: true).ConfigureAwait(true);
         }).ConfigureAwait(true);
 
         // 見た目の整備: 設定画面を開いただけで「設定を保存しました。」と出る問題への対処。
@@ -854,14 +878,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             StatusMessage = "設定を保存しました。";
         }
 
-        // 課題2: 実行中のShellWindow.CloseBehaviorへその場で反映する。
-        _onLiveSettingsChanged?.Invoke(candidate);
-
-        // 課題3: LaunchAtStartupが変化していれば、実際のスタートアップフォルダへ反映する。
-        if (candidate.LaunchAtStartup != previousLaunchAtStartup)
-        {
-            await ApplyAutoStartAsync(candidate.LaunchAtStartup).ConfigureAwait(true);
-        }
+        // 課題2・3: 実行中のアプリと、実際のスタートアップフォルダへ反映する。
+        await ReflectToRunningAppAsync(previousLaunchAtStartup).ConfigureAwait(true);
     }
 
     private async Task SaveJsonAsync()
@@ -897,6 +915,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         // 上書きし、いま保存したJSONの内容を意図せず消してしまう恐れがある。
         CancelPendingAutoSave();
 
+        var previousLaunchAtStartup = _settings.LaunchAtStartup;
         await RunBusyAsync(async () =>
         {
             await _settingsStore.SaveAsync(parsed).ConfigureAwait(true);
@@ -904,6 +923,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             await ApplyLoadedResultAsync(result).ConfigureAwait(true);
         }).ConfigureAwait(true);
         StatusMessage = "設定を保存しました。";
+        await ReflectToRunningAppAsync(previousLaunchAtStartup).ConfigureAwait(true);
     }
 
     private async Task ExportAsync()
@@ -937,7 +957,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         var result = await _settingsStore.ImportAsync(folder, scope).ConfigureAwait(true);
         if (result.IsSuccess)
         {
+            var previousLaunchAtStartup = _settings.LaunchAtStartup;
             await ApplyLoadedResultAsync(result).ConfigureAwait(true);
+            await ReflectToRunningAppAsync(previousLaunchAtStartup).ConfigureAwait(true);
         }
 
         var message = result.IsSuccess ? "設定を取り込みました。" : "インポートに失敗しました。";
@@ -945,17 +967,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 「既定に戻す」の実処理。破壊的操作なので必ず確認し、確認文言には対象が設定
+    /// 「すべての設定を既定に戻す」の実処理。破壊的操作なので必ず確認し、確認文言には対象が設定
     /// （settings.json）のみでプロジェクト定義・適用後フック・プロンプトテンプレート・
     /// リビジョン履歴には触れないことを明示する。
     /// </summary>
     private async Task ResetToDefaultsAsync()
     {
-        var confirmed = await _dialogService.ConfirmAsync(
-            "既定値に戻す",
-            "すべての設定を既定値に戻します。よろしいですか？" +
-            "\n対象は設定（テーマ・マッチング・安全機構などsettings.jsonの内容）のみです。" +
-            "プロジェクト定義・適用後に実行するコマンド・依頼文テンプレート・履歴は変更されません。")
+        // 全タブの値が戻る操作なので、確認の既定のボタン（Enter）はキャンセルにする。
+        var confirmed = await _dialogService.ConfirmDestructiveAsync(
+            "すべての設定を既定に戻す",
+            "表示中のタブだけでなく、すべてのタブの設定を既定値に戻します。よろしいですか？" +
+            "\n対象は設定（テーマ・エディタ・適用の制限・VBA 連携など、settings.json の内容）のみです。" +
+            "プロジェクトの登録・適用後に実行するコマンド・依頼文のテンプレート・依頼の観点・履歴は変更されません。",
+            "すべて既定に戻す")
             .ConfigureAwait(true);
         if (!confirmed) return;
 
@@ -963,6 +987,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         // 直前の入力に基づく自動保存予約が後から発火して上書きしてしまう競合を防ぐ。
         CancelPendingAutoSave();
 
+        var previousLaunchAtStartup = _settings.LaunchAtStartup;
         await RunBusyAsync(async () =>
         {
             var defaults = new Settings();
@@ -971,18 +996,55 @@ public sealed partial class SettingsViewModel : ObservableObject
             await ApplyLoadedResultAsync(result).ConfigureAwait(true);
         }).ConfigureAwait(true);
         StatusMessage = "設定を既定値に戻しました。";
+        await ReflectToRunningAppAsync(previousLaunchAtStartup).ConfigureAwait(true);
     }
 
-    private async Task ApplyLoadedResultAsync(GraftResult<Settings> result)
+    /// <summary>
+    /// 保存した設定を、実行中のアプリ（監視・ホットキー・閉じ方など）と OS の自動起動へ反映する。
+    ///
+    /// 入力欄の自動保存だけがこれを行い、設定全体を置き換える3つの操作（JSON の保存・インポート・
+    /// 既定に戻す）は保存するだけだった。そのため次に何か変えるまで監視やホットキーが古いまま動き、
+    /// 自動起動の登録は残り続けた。
+    /// </summary>
+    private async Task ReflectToRunningAppAsync(bool previousLaunchAtStartup)
+    {
+        _onLiveSettingsChanged?.Invoke(_settings);
+        if (_settings.LaunchAtStartup != previousLaunchAtStartup)
+        {
+            await ApplyAutoStartAsync(_settings.LaunchAtStartup).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// OS 全体のホットキーを一時的に外す（true）・戻す（false）。登録を持つ側（StartupCoordinator）が渡す。
+    ///
+    /// 登録済みのキーは OS が先に受け取るため、ホットキーの欄で押すと、欄には届かず
+    /// 解析や依頼文コピーが動いてしまう。欄を操作している間だけ外す。
+    /// </summary>
+    public Action<bool>? HotkeySuspender { get; set; }
+
+    /// <param name="keepJsonEdit">
+    /// true なら、JSON の欄の打ちかけを残す。他のタブの自動保存のたびに欄を作り直すと、書きかけの
+    /// JSON が確認なしに消えるため。読み込み・インポートなど、利用者が全体の置き換えを選んだ操作は false。
+    /// </param>
+    private async Task ApplyLoadedResultAsync(GraftResult<Settings> result, bool keepJsonEdit = false)
     {
         _settings = result.Value;
         PopulateEditableFields(_settings);
-        JsonText = JsonSerializer.Serialize(_settings, JsonFileStore.DefaultOptions);
+        var keep = keepJsonEdit && IsJsonDirty;
+        _savedJsonText = JsonSerializer.Serialize(_settings, JsonFileStore.DefaultOptions);
+        if (!keep)
+        {
+            JsonText = _savedJsonText;
+            JsonParseError = null;
+        }
+        OnPropertyChanged(nameof(IsJsonDirty));
         ValidationIssues.Clear();
         foreach (var issue in result.Issues)
         {
             ValidationIssues.Add(issue);
         }
+        UpdateVbaDetailIssue(result.Issues);
         await Templates.UpdateSettingsAsync(_settings).ConfigureAwait(true);
     }
 

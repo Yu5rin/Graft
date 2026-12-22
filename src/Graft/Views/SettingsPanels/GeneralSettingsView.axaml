@@ -189,27 +189,27 @@
             <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                 <StackPanel Classes="settingText">
                     <TextBlock Text="グローバルホットキー" Classes="settingLabel" />
-                    <TextBlock Text="他のアプリを使っているときでも、クリップボードの内容を Graft に取り込んで解析するキーです。" Classes="settingHint" />
+                    <TextBlock Text="他のアプリを使っているときでも、クリップボードの内容を Graft に取り込んで解析するキーです。欄を選んでキーを押すと指定できます（空のままでは保存できません）。" Classes="settingHint" />
                 </StackPanel>
                 <TextBox Grid.Column="1" Classes="medium" Text="{Binding Hotkey, UpdateSourceTrigger=LostFocus}"
-                         views:TextBoxCommitBehavior.CommitOnEnter="True"
+                         views:HotkeyCaptureBehavior.IsEnabled="True"
                          AutomationProperties.Name="グローバルホットキー"
                          views:HelpTip.Minimal="{Binding Hotkey, StringFormat='グローバルホットキー: {0}'}"
                          views:HelpTip.Standard="Graftがバックグラウンドにあっても、クリップボードの内容を貼り付けて解析するショートカットキーです。既定はCtrl+Alt+Vです。"
-                         views:HelpTip.Detailed="他のアプリを操作していても、このキーを押すだけでクリップボードの内容をGraftへ渡して解析できるショートカットキーです（コマンドバーの「貼り付けて解析」ボタンと同じ動作）。既定は「Ctrl+Alt+V」です。「Ctrl+Shift+K」のように「+」区切りで入力し、フォーカスを外すかEnterで確定します。他のアプリと衝突する組み合わせを入力すると、Graft側では反応しないことがあります。" />
+                         views:HelpTip.Detailed="他のアプリを操作していても、このキーを押すだけでクリップボードの内容をGraftへ渡して解析できるショートカットキーです（コマンドバーの「貼り付けて解析」ボタンと同じ動作）。既定は「Ctrl+Alt+V」です。欄を選んで、使いたいキーの組み合わせ（Ctrl・Alt・Shift・Win と、英数字か F1〜F24）をそのまま押すと指定できます。修飾キーだけのうちは決まりません。Delete か Backspace で空にします（このキーは空のままでは保存できません）。他のアプリと衝突する組み合わせを入力すると、Graft側では反応しないことがあります。" />
             </Grid>
             <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                 <StackPanel Classes="settingText">
                     <TextBlock Text="依頼文コピーのホットキー" Classes="settingLabel" />
-                    <TextBlock Text="AIへの依頼文をコピーするキーです。空欄にするとOS全体には登録しません。" Classes="settingHint" />
+                    <TextBlock Text="AIへの依頼文をコピーするキーです。欄を選んでキーを押すと指定でき、Delete で空にすると OS 全体には登録しません。" Classes="settingHint" />
                 </StackPanel>
                 <TextBox Grid.Column="1" Classes="medium" Text="{Binding PromptHotkey, UpdateSourceTrigger=LostFocus}"
-                         views:TextBoxCommitBehavior.CommitOnEnter="True"
+                         views:HotkeyCaptureBehavior.IsEnabled="True"
                          Watermark="空欄ならGraftの画面内だけ"
                          AutomationProperties.Name="依頼文コピーのホットキー"
                          views:HelpTip.Minimal="{Binding PromptHotkey, StringFormat='依頼文コピーのホットキー: {0}'}"
                          views:HelpTip.Standard="AIへの依頼文をコピーするOS全体のショートカットキーです。既定はCtrl+Shift+Cです。空欄にするとOS全体には登録せず、Graftの画面内だけで効きます。"
-                         views:HelpTip.Detailed="他のアプリを操作していても、このキーを押すだけでAIへの依頼文（依頼文のテンプレート）をコピーできるショートカットキーです。既定は「Ctrl+Shift+C」ですが、ブラウザの開発者ツールなど他のアプリと衝突する場合は、別の組み合わせに変えるか、空欄にしてください。空欄にするとOS全体のキーとしては登録されず、Graftのウィンドウを操作しているときだけ同じ操作がCtrl+Shift+Cで効きます。「Ctrl+Alt+C」のように「+」区切りで入力し、フォーカスを外すかEnterで確定します。" />
+                         views:HelpTip.Detailed="他のアプリを操作していても、このキーを押すだけでAIへの依頼文（依頼文のテンプレート）をコピーできるショートカットキーです。既定は「Ctrl+Shift+C」ですが、ブラウザの開発者ツールなど他のアプリと衝突する場合は、別の組み合わせに変えるか、空欄にしてください。空欄にするとOS全体のキーとしては登録されず、Graftのウィンドウを操作しているときだけ同じ操作がCtrl+Shift+Cで効きます。欄を選んで、使いたいキーの組み合わせ（Ctrl・Alt・Shift・Win と、英数字か F1〜F24）をそのまま押すと指定できます。修飾キーだけのうちは決まりません。" />
             </Grid>
         </StackPanel>
     </ScrollViewer>

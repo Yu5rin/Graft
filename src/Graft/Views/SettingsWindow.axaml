@@ -51,6 +51,50 @@
             <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
             <Setter Property="Padding" Value="8,6" />
         </Style>
+        <!--
+            左のタブ一覧。共通テーマの TabControl のテンプレートには検索欄とスクロールを置く場所が
+            無いため、この画面の一覧だけ組み直す（PART_ の名前と中身の置き方は共通テーマと同じ）。
+            14タブと見出しは最小の 800x600 には入りきらないので、一覧はスクロールする。
+        -->
+        <Style Selector="TabControl#CategoryTabControl">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <DockPanel>
+                        <Border Name="PART_Strip" DockPanel.Dock="Left" Width="200"
+                                BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,1,0">
+                            <DockPanel>
+                                <TextBox Name="PART_Search" DockPanel.Dock="Top" Margin="0,0,8,6"
+                                         Watermark="設定を検索"
+                                         AutomationProperties.Name="設定を検索"
+                                         local:HelpTip.Standard="項目名や説明の言葉で、タブを絞り込みます。Escで消せます。"
+                                         local:HelpTip.Detailed="項目名や説明文に含まれる言葉を入れると、当てはまるタブだけが一覧に残り、最初のタブが開きます。空白で区切ると、すべての言葉を含むタブに絞れます。Escキーで検索を消すと一覧が元に戻ります（検索が空のときのEscは、この画面を閉じます）。" />
+                                <TextBlock Name="PART_NoMatch" DockPanel.Dock="Top" Margin="12,8" Text="見つかりません"
+                                           Foreground="{DynamicResource TextSecondary}" IsVisible="False" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <Panel>
+                                        <!-- 右の余白は、重なって出るスクロールバーの分。 -->
+                                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="0,0,8,0" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                        <Canvas Name="PART_Headings" IsHitTestVisible="False" />
+                                    </Panel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                        <Border Name="PART_ContentFrame" Background="{TemplateBinding Background}">
+                            <ContentPresenter Name="PART_SelectedContentHost"
+                                              Content="{TemplateBinding SelectedContent}"
+                                              ContentTemplate="{TemplateBinding SelectedContentTemplate}"
+                                              Padding="{TemplateBinding Padding}" />
+                        </Border>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TextBlock.tabGroupHeading">
+            <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+        </Style>
     </Window.Styles>
 
     <Grid RowDefinitions="2,Auto,*,Auto">
@@ -76,14 +120,14 @@
 
         <!--
             細かいユーザビリティ改善5（ダイアログのキー操作総点検）: 即時反映方式のため単一の
-            「OK」に相当する既定ボタンは持たない（下部の「既定に戻す」は破壊的操作のため
+            「OK」に相当する既定ボタンは持たない（下部の「すべての設定を既定に戻す」は破壊的操作のため
             意図的にIsDefaultを与えていない。上のコメント参照）。開いた直後の初期フォーカスは、
             最初に操作するであろうカテゴリタブへ当てる（SettingsWindow.axaml.cs参照）。
         -->
         <TabControl x:Name="CategoryTabControl" Grid.Row="2" Margin="16,12,16,12" TabStripPlacement="Left"
                     Background="Transparent" BorderThickness="0">
 
-            <TabItem x:Name="GeneralTabItem" Header="一般" AutomationProperties.Name="一般設定タブ"
+            <TabItem x:Name="GeneralTabItem" Header="一般" local:SettingsTabList.Heading="全般" AutomationProperties.Name="一般設定タブ"
                      local:HelpTip.Standard="テーマ・フォント・文字の大きさ、起動と常駐、キーなど、アプリ全体の基本設定です。"
                      local:HelpTip.Detailed="見た目（テーマ・フォント・エディタの文字の大きさ）、ウィンドウを閉じたときや起動時の動き、ホットキーをまとめています。迷ったらまずここを確認してください。">
                 <settings:GeneralSettingsView />
@@ -108,7 +152,7 @@
                      local:HelpTip.Detailed="ファイルを開いたときの中央のエディタ領域について、折り返しや行番号などの表示、タブ幅などのインデント、括弧の自動閉じや折りたたみなどの入力の補助を調整します。文字の大きさは「一般」タブにあります。">
                 <settings:EditorSettingsView />
             </TabItem>
-            <TabItem Header="AIに渡す内容" AutomationProperties.Name="AIに渡す内容の設定タブ"
+            <TabItem Header="AIに渡す内容" local:SettingsTabList.Heading="AI への依頼" AutomationProperties.Name="AIに渡す内容の設定タブ"
                      local:HelpTip.Standard="「ファイルを選ぶ」画面でAIへ渡す内容を集めるときの、対象・除外・大きさの目安の設定です。"
                      local:HelpTip.Detailed=".gitignoreを尊重するか、依頼文のコピーに選んだファイルも付けるか、渡す量（トークン数）をどう概算してどこから「大きすぎる」と知らせるかを設定します。">
                 <settings:ContextSettingsView />
@@ -128,7 +172,7 @@
                      local:HelpTip.Detailed="依頼文のコピーや「AIに渡すファイルを選ぶ」画面に並ぶチップ（観点）を管理します。選んだ観点の指示文が依頼文に入り、AIの作業の方向をそろえます。組み込みの観点は編集も削除もできないので、手を加えたいときは「複製」して自分用の観点にしてから編集してください。">
                 <settings:FocusSettingsView />
             </TabItem>
-            <TabItem Header="適用後に実行するコマンド" AutomationProperties.Name="適用後に実行するコマンド設定タブ"
+            <TabItem Header="適用後に実行するコマンド" local:SettingsTabList.Heading="連携" AutomationProperties.Name="適用後に実行するコマンド設定タブ"
                      local:HelpTip.Standard="パッチの適用が成功した直後に、リンターなどのコマンドを自動で実行する設定です。"
                      local:HelpTip.Detailed="適用が成功するたびに自動実行したいコマンド（リンター・フォーマッタなど）を、プロジェクトごとに登録します。コマンドは実際にファイルを書き換えられるため、内容をよく確認してから登録してください。">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -142,7 +186,7 @@
                 <settings:VbaSettingsView />
             </TabItem>
 
-            <TabItem Header="統計" AutomationProperties.Name="統計タブ"
+            <TabItem Header="統計" local:SettingsTabList.Heading="その他" AutomationProperties.Name="統計タブ"
                      local:HelpTip.Standard="これまでAIとのやり取りで使ったおおよそのトークン数（AIが文章を数える単位）を、期間ごとに確認できます。"
                      local:HelpTip.Detailed="AIに渡した内容やパッチ適用でやり取りした内容から見積もった、AIのトークン消費量の推移を確認できます。実際にAIへ送って数えた値ではなく、文字数からの概算です（見積もり方法は「AIに渡す内容」タブの「トークン数の概算比率」）。AIの利用量を把握したいときの目安として使ってください。">
                 <!--
@@ -179,12 +223,15 @@
                                 <TextBlock Text="プロジェクト" Classes="settingLabel" />
                                 <TextBlock Text="集計するプロジェクトです。" Classes="settingHint" />
                             </StackPanel>
-                            <ComboBox Grid.Column="1" Classes="medium" ItemsSource="{Binding Projects}"
-                                      ItemTemplate="{StaticResource NameItemTemplate}"
-                                      SelectedItem="{Binding SelectedProject}"
-                                      AutomationProperties.Name="集計対象プロジェクト"
-                                      local:HelpTip.Standard="集計するプロジェクトを選びます。"
-                                      local:HelpTip.Detailed="下の表・合計に表示する集計対象のプロジェクトを選びます。プロジェクトごとに履歴が別々に記録されているため、複数プロジェクトの合計は表示されません。" />
+                            <Panel Grid.Column="1" VerticalAlignment="Center">
+                                <ComboBox Classes="medium" ItemsSource="{Binding Projects}"
+                                          ItemTemplate="{StaticResource NameItemTemplate}"
+                                          SelectedItem="{Binding SelectedProject}"
+                                          AutomationProperties.Name="集計対象プロジェクト"
+                                          local:HelpTip.Standard="集計するプロジェクトを選びます。"
+                                          local:HelpTip.Detailed="下の表・合計に表示する集計対象のプロジェクトを選びます。プロジェクトごとに履歴が別々に記録されているため、複数プロジェクトの合計は表示されません。" />
+                                <settings:ProjectPlaceholder ProjectCount="{Binding Projects.Count}" Selected="{Binding SelectedProject}" />
+                            </Panel>
                         </Grid>
                         <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                             <StackPanel Classes="settingText">
@@ -280,20 +327,21 @@
         <!--
             即時反映方式への移行で「保存」ボタンは撤去した（変更は変更した瞬間・またはTextBoxの
             フォーカスを外した瞬間に自動で保存される。SettingsViewModelのクラスドキュメント参照）。
-            代わりに「触りすぎて分からなくなった」ときの逃げ道として「既定に戻す」を同じ位置へ
+            例外は「適用後に実行するコマンド」と settings.json の直接編集で、閉じる前に確認する（SettingsViewModel.Close.cs）。
+            代わりに「触りすぎて分からなくなった」ときの逃げ道として「すべての設定を既定に戻す」を同じ位置へ
             置く。破壊的操作なのでIsDefault（Enterキーでの実行）は与えない。
         -->
         <Grid Grid.Row="3" Margin="16,0,16,16" ColumnDefinitions="*,Auto,Auto">
             <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center"
                        Foreground="{DynamicResource TextSecondary}" />
-            <Button Classes="danger" Grid.Column="1" Content="既定に戻す" Command="{Binding ResetToDefaultsCommand}" Margin="0,0,8,0"
-                    AutomationProperties.Name="設定を既定値に戻す"
-                    local:HelpTip.Standard="この画面の設定をすべて既定値に戻します。確認のうえ実行され、実行後は元に戻せません。プロジェクトの登録や履歴は消えません。"
-                    local:HelpTip.Detailed="設定は変更した瞬間に自動で保存され「保存しない」を選べないため、いろいろ触って分からなくなったときの逃げ道としてこのボタンを用意しています。押すと確認のダイアログが出て、OKするとテーマ・エディタ・適用の制限など、この設定画面（settings.json）の内容だけがすべて既定値に戻ります。登録済みのプロジェクト一覧、適用後に実行するコマンド、依頼文のテンプレート、これまでの適用履歴（バックアップ）は対象外で消えません。設定を戻した後にもう一度カスタマイズし直したい場合は、事前に「詳細（settings.json）」タブの「設定を書き出す」で今の内容を書き出しておくと安心です。" />
+            <Button Classes="danger" Grid.Column="1" Content="すべての設定を既定に戻す" Command="{Binding ResetToDefaultsCommand}" Margin="0,0,8,0"
+                    AutomationProperties.Name="すべての設定を既定値に戻す"
+                    local:HelpTip.Standard="表示中のタブだけでなく、すべてのタブの設定を既定値に戻します。確認のうえ実行され、実行後は元に戻せません。プロジェクトの登録や履歴は消えません。"
+                    local:HelpTip.Detailed="設定は変更した瞬間に自動で保存され「保存しない」を選べないため、いろいろ触って分からなくなったときの逃げ道としてこのボタンを用意しています。押すと確認のダイアログが出て（Enterキーはキャンセルです）、実行するとテーマ・エディタ・適用の制限など、この設定画面（settings.json）の内容だけがすべて既定値に戻ります。登録済みのプロジェクト一覧、適用後に実行するコマンド、依頼文のテンプレート、これまでの適用履歴（バックアップ）は対象外で消えません。設定を戻した後にもう一度カスタマイズし直したい場合は、事前に「詳細（settings.json）」タブの「設定を書き出す」で今の内容を書き出しておくと安心です。" />
             <Button Grid.Column="2" Content="閉じる" Click="OnCloseClicked"
                     AutomationProperties.Name="設定を閉じる"
-                    local:HelpTip.Standard="この設定画面を閉じます。ここまでの変更はすでに自動で保存済みです。"
-                    local:HelpTip.Detailed="設定画面を閉じます。この画面の変更は操作した瞬間ごとに自動で保存されているため、閉じる前に別途保存する必要はありません。" />
+                    local:HelpTip.Standard="この設定画面を閉じます。保存していない編集があるときは、閉じる前に確認します。"
+                    local:HelpTip.Detailed="設定画面を閉じます。ほとんどの変更は操作した瞬間ごとに自動で保存されます。「適用後に実行するコマンド」と settings.json の直接編集で保存していないものがあるときは、保存する・破棄する・キャンセルを選ぶ確認が出ます。" />
         </Grid>
     </Grid>
 </Window>

@@ -174,6 +174,9 @@ public class WorkbookRibbonRewriteScreenshotTests : IDisposable
         var tabs = window.GetVisualDescendants().OfType<TabControl>().First(t => t.Name == "CategoryTabControl");
         tabs.SelectedItem = tabs.Items.OfType<TabItem>().First(t => Equals(t.Header, "VBA 連携"));
         Dispatcher.UIThread.RunJobs();
+        // 数値の欄は「詳しい調整」の中にあるので、開いてから探す。
+        window.GetVisualDescendants().OfType<Expander>().Single().IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
         // 節の最後の欄（ブックの控え全体の容量）まで送り、節全体が画面に入るようにする。
         var last = window.GetVisualDescendants().OfType<TextBox>().First(t => Avalonia.Automation.AutomationProperties.GetName(t) == "ブックの控え全体の容量");
         last.BringIntoView();

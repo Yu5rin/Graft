@@ -65,12 +65,18 @@
                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  AutomationProperties.Name="settings.jsonの内容"
                  views:HelpTip.Standard="他のタブの設定項目をまとめて保持しているJSONファイルの中身です。ここを直接書き換えて「検証して保存」で反映できます。"
-                 views:HelpTip.Detailed="このアプリの全設定（テーマ・エディタ・適用の制限など、他のタブで見られる項目すべて）は settings.json というファイルに保存されており、ここではその中身をテキストとして直接編集できます。「一般」タブなどで用意されていない細かい項目を調整したいときの上級者向けの手段です。編集してもこの場では確定せず、下の「検証して保存」を押した時点で初めて反映されます。誤った形式のまま保存しようとした場合は、下にエラーが表示され保存されません（設定ファイルが壊れることはありません）。ファイルの内容（コード）には影響しません。" />
+                 views:HelpTip.Detailed="このアプリの全設定（テーマ・エディタ・適用の制限など、他のタブで見られる項目すべて）は settings.json というファイルに保存されており、ここではその中身をテキストとして直接編集できます。「一般」タブなどで用意されていない細かい項目を調整したいときの上級者向けの手段です。編集してもこの場では確定せず、下の「検証して保存」を押した時点で初めて反映されます。保存していないまま画面を閉じようとすると、保存するかを確認します。誤った形式のまま保存しようとした場合は、下にエラーが表示され保存されません（設定ファイルが壊れることはありません）。ファイルの内容（コード）には影響しません。" />
         <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,0">
             <Button Content="検証して保存" Command="{Binding SaveJsonCommand}"
                     AutomationProperties.Name="JSONを検証して保存"
                     views:HelpTip.Standard="上のJSONの形式を確認してから設定へ反映します。不正な形式なら保存されずエラーが表示されます。"
                     views:HelpTip.Detailed="上のテキストがJSONとして正しい形式かどうかを確認し、正しければその内容を実際の設定として保存します。不正な形式（カンマの付け忘れなど）の場合は保存されず、下にエラー内容が表示されるので、修正してから再度押してください。保存に成功すると、他のタブの表示もその内容に合わせて更新されます。" />
+            <!-- 他のタブの自動保存では、この欄の打ちかけを作り直さない。その分、ここで保存すると
+                 後から他のタブで変えた内容も欄の内容で上書きすることを添える。 -->
+            <TextBlock Text="未保存の変更があります（保存すると、この欄の内容で設定全体を上書きします）"
+                       VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" MaxWidth="420"
+                       Foreground="{DynamicResource StateWarn}" IsVisible="{Binding IsJsonDirty}"
+                       AutomationProperties.Name="settings.jsonに未保存の変更があります" />
         </StackPanel>
         <!-- 折り返せる独立した行に置く（上のGridのコメント参照）。読み上げにも確実に届くよう
              LiveSettingをAssertiveにする（保存を押した結果として出る、利用者が今すぐ知るべき情報）。 -->

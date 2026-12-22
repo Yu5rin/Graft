@@ -39,6 +39,14 @@
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
 
+    <!--
+        見出しの直下に置く、区分全体の説明。字下げはしない（字下げはチェックボックスの説明だけ。
+        以前は VBA 連携のタブで、見出し直下の説明が字下げされる所とされない所が混ざっていた）。
+    -->
+    <Style Selector="TextBlock.settingHint.underHeading">
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+
     <!-- チェックボックスの説明: チェック枠の幅ぶん右へ寄せ、ラベルの真下に揃える。 -->
     <Style Selector="TextBlock.settingHint.indented">
         <Setter Property="Margin" Value="28,0,0,14" />

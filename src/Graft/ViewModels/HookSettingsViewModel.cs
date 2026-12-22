@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using Graft.Core;
 using Graft.Features;
 using Graft.Infra;
 using Graft.Platform;
@@ -9,6 +11,10 @@ namespace Graft.ViewModels;
 /// 仕様書6.5・3.1の適用後フック管理を担う。設定画面の「適用後フック」タブが使う。
 /// プロジェクトごとにフック（名前・コマンド・失敗時挙動）を追加・編集・削除し、
 /// projects.json へ保存する（<see cref="ProjectStore"/> の既存の保存経路を使う）。
+///
+/// 【ここだけは自動保存しない】 ここに書いた文字列は実際に実行されるコマンドなので、打ちかけを勝手に
+/// 保存すると、書きかけの命令が次の適用で走りうる。保存は「保存」ボタンか、対象の切り替え・画面を
+/// 閉じるときの確認で利用者が「保存する」を選んだときだけにする。
 /// </summary>
 public sealed class HookSettingsViewModel : ObservableObject
 {
@@ -18,6 +24,7 @@ public sealed class HookSettingsViewModel : ObservableObject
     private Project? _selectedProject;
     private HookEntry? _selectedHook;
     private string? _statusMessage;
+    private bool _switching;
 
     public HookSettingsViewModel(ProjectStore projectStore, IDialogService dialogService)
     {
@@ -26,6 +33,7 @@ public sealed class HookSettingsViewModel : ObservableObject
 
         Projects = new ObservableCollection<Project>();
         Hooks = new ObservableCollection<HookEntry>();
+        Hooks.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasUnsavedChanges));
 
         AddCommand = new AsyncRelayCommand(AddAsync, () => _selectedProject is not null, context: "コマンドの追加");
         DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => _selectedHook is not null, context: "コマンドの削除");
@@ -61,7 +69,63 @@ public sealed class HookSettingsViewModel : ObservableObject
     public Project? SelectedProject
     {
         get => _selectedProject;
-        set => SetProperty(ref _selectedProject, value, OnSelectedProjectChanged);
+        set
+        {
+            // 確認を出している間や一覧の差し替え中に、ComboBox が書き戻してくる値は受け付けない。
+            if (_switching || ReferenceEquals(_selectedProject, value)) return;
+            if (HasUnsavedChanges)
+            {
+                _switching = true;
+                _ = SafeHandler.RunAsync("コマンドの対象の切り替え", () => ConfirmSwitchAsync(value));
+                return;
+            }
+            SetProperty(ref _selectedProject, value, OnSelectedProjectChanged);
+        }
+    }
+
+    /// <summary>保存していない追加・編集があるか。画面の注意書きと、閉じる・切り替えの確認に使う。</summary>
+    public bool HasUnsavedChanges
+        => _selectedProject is not null
+            && !Hooks.Select(h => h.ToSource()).SequenceEqual(_selectedProject.PostApplyHooks);
+
+    /// <summary>保存していない変更があるまま、別のプロジェクトへ切り替えようとしたときの3択。</summary>
+    private async Task ConfirmSwitchAsync(Project? next)
+    {
+        try
+        {
+            // ComboBox は先に新しい項目を表示しているので、答えが出るまで元の表示へ戻す。
+            // 値を受け取っている最中の通知は無視されるため、一拍おいてから知らせる。
+            // また、バインディングは前回読んだ値と同じ通知を画面へ流さないので、
+            // いったん新しい値を読ませてから戻す（一覧の中身は変えない）。
+            await Task.Yield();
+            var current = _selectedProject;
+            _selectedProject = next;
+            OnPropertyChanged(nameof(SelectedProject));
+            _selectedProject = current;
+            OnPropertyChanged(nameof(SelectedProject));
+
+            var choice = await _dialogService.ConfirmThreeWayAsync(
+                "適用後に実行するコマンド",
+                $"「{_selectedProject?.DisplayName}」のコマンドに、保存していない変更があります。保存しますか？",
+                "保存する", "破棄する").ConfigureAwait(true);
+            if (choice is null) return;
+            if (choice == true && !await TrySaveAsync().ConfigureAwait(true)) return;
+
+            _selectedProject = next;
+            OnPropertyChanged(nameof(SelectedProject));
+            OnSelectedProjectChanged();
+        }
+        finally
+        {
+            _switching = false;
+        }
+    }
+
+    /// <summary>保存していない変更を捨てて、保存されている一覧へ戻す。</summary>
+    public void DiscardChanges()
+    {
+        OnSelectedProjectChanged();
+        StatusMessage = null;
     }
 
     public HookEntry? SelectedHook
@@ -80,6 +144,11 @@ public sealed class HookSettingsViewModel : ObservableObject
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         var loaded = await _projectStore.LoadAsync(ct).ConfigureAwait(true);
+        // 開き直しは保存されている内容から始め直す。先に選択を外すのは、一覧を消すときの
+        // ComboBox の書き戻しで「保存していない変更」の確認が出ないようにするため。
+        _selectedProject = null;
+        StatusMessage = null;
+        OnSelectedProjectChanged();
         Projects.Clear();
         foreach (var project in ProjectStore.Sort(loaded.Value))
         {
@@ -96,21 +165,31 @@ public sealed class HookSettingsViewModel : ObservableObject
         {
             foreach (var hook in _selectedProject.PostApplyHooks)
             {
-                Hooks.Add(new HookEntry(hook));
+                Hooks.Add(Watch(new HookEntry(hook)));
             }
         }
         SelectedHook = Hooks.FirstOrDefault();
         RaiseCommandStates();
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+    }
+
+    private HookEntry Watch(HookEntry entry)
+    {
+        entry.PropertyChanged += (_, _) => OnPropertyChanged(nameof(HasUnsavedChanges));
+        return entry;
     }
 
     private Task AddAsync()
     {
         if (_selectedProject is null) return Task.CompletedTask;
 
-        var entry = new HookEntry(new PostApplyHook { Name = "新しいコマンド", Command = string.Empty, OnFailure = HookFailureAction.Warn });
-        Hooks.Add(entry);
+        var entry = new HookEntry(new PostApplyHook { Name = "新しいコマンド", Command = string.Empty, OnFailure = HookFailureAction.Warn })
+        {
+            Saved = null,
+        };
+        Hooks.Add(Watch(entry));
         SelectedHook = entry;
-        StatusMessage = "コマンドを追加しました。保存を押すと確定します。";
+        StatusMessage = "コマンドを追加しました。「保存」を押すと確定します。";
         return Task.CompletedTask;
     }
 
@@ -124,31 +203,77 @@ public sealed class HookSettingsViewModel : ObservableObject
 
         Hooks.Remove(entry);
         SelectedHook = Hooks.FirstOrDefault();
-        await SaveAsync().ConfigureAwait(true);
+
+        // まだ保存していない行を消すだけなら、書くものは無い。
+        if (entry.Saved is null) return;
+
+        // 削除は確認済みなのですぐ保存する。ただし書くのは「保存されている内容から、この1件を除いたもの」。
+        // 画面の値を丸ごと書くと、他の行の打ちかけのコマンドまで保存してしまう。
+        var remaining = Hooks.Where(h => h.Saved is not null).Select(h => h.Saved!).ToList();
+        await PersistAsync(remaining).ConfigureAwait(true);
     }
 
-    /// <summary>選択中プロジェクトのフック一覧をprojects.jsonへ保存する。</summary>
-    private async Task SaveAsync()
+    private async Task SaveAsync() => await TrySaveAsync().ConfigureAwait(true);
+
+    /// <summary>選択中プロジェクトのフック一覧をprojects.jsonへ保存する。保存できたら true。</summary>
+    public async Task<bool> TrySaveAsync()
     {
-        if (_selectedProject is null) return;
+        if (_selectedProject is null) return true;
+
+        var entries = Hooks.ToList();
+        var hooks = entries.Select(h => h.ToSource()).ToList();
+        if (!await PersistAsync(hooks).ConfigureAwait(true)) return false;
+
+        for (var i = 0; i < entries.Count; i++) entries[i].Saved = hooks[i];
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+        return true;
+    }
+
+    private async Task<bool> PersistAsync(IReadOnlyList<PostApplyHook> hooks)
+    {
+        if (_selectedProject is null) return false;
 
         // 「LoadAsync → 該当行を差し替え → SaveAsync」の分離した形だと、読み込みから保存までの間に
         // 割り込んだ別の操作（適用によるNextRevisionの更新など）をリスト丸ごとの書き戻しで
         // 巻き戻しうる（ContextCollectViewModel.PersistFileStatesAsyncで実機に出た不具合と同じ形）。
         // 変えたいのはPostApplyHooksだけなので、ProjectStore.UpdateAsync（ゲートの中で読み込みから
         // 保存までを不可分に行う）でそのフィールドだけを最新の値に適用する。
-        var updatedHooks = Hooks.Select(h => h.ToSource()).ToList();
-        var updated = await _projectStore
-            .UpdateAsync(_selectedProject.Id, p => p with { PostApplyHooks = updatedHooks })
-            .ConfigureAwait(true);
-        if (!updated.IsSuccess) return;
+        GraftResult<Project> updated;
+        try
+        {
+            updated = await _projectStore
+                .UpdateAsync(_selectedProject.Id, p => p with { PostApplyHooks = hooks })
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = "コマンドを保存できませんでした。" + ExceptionMessages.Describe(ex);
+            return false;
+        }
+
+        if (!updated.IsSuccess)
+        {
+            StatusMessage = "コマンドを保存できませんでした。" + updated.Errors.FirstOrDefault()?.ToDisplayText();
+            return false;
+        }
 
         _selectedProject = updated.Value;
         var selectedIndex = Projects.ToList().FindIndex(p => p.Id == _selectedProject.Id);
-        if (selectedIndex >= 0) Projects[selectedIndex] = _selectedProject;
+        // 一覧の項目を差し替えると ComboBox が選択を外そうとするので、その間の書き戻しは受け付けない。
+        _switching = true;
+        try
+        {
+            if (selectedIndex >= 0) Projects[selectedIndex] = _selectedProject;
+        }
+        finally
+        {
+            _switching = false;
+        }
         OnPropertyChanged(nameof(SelectedProject));
+        OnPropertyChanged(nameof(HasUnsavedChanges));
 
         StatusMessage = $"「{_selectedProject.DisplayName}」の適用後に実行するコマンドを保存しました。";
+        return true;
     }
 
     private void RaiseCommandStates()
@@ -174,7 +299,11 @@ public sealed class HookEntry : ObservableObject
         _name = source.Name;
         _command = source.Command;
         _onFailure = source.OnFailure;
+        Saved = source;
     }
+
+    /// <summary>この行が保存されている内容。追加しただけでまだ保存していなければ null。</summary>
+    public PostApplyHook? Saved { get; set; }
 
     public string Name
     {
