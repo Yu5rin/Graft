@@ -8,29 +8,95 @@ using Graft.Platform;
 
 namespace Graft.ViewModels;
 
-/// <summary>1件のヒット行。前後の文脈と一致箇所を分けて持ち、UI側で一致箇所だけを強調できるようにする。</summary>
-public sealed class SearchHitViewModel
+/// <summary>ヒット行を表示するための区切り。<see cref="IsMatch"/>の部分を強調する。</summary>
+public readonly record struct SearchLineSegment(string Text, bool IsMatch);
+
+/// <summary>
+/// 1行分のヒット。同じ行の複数の一致は1件にまとめ、すべての一致箇所を強調する
+/// （一致ごとに行を分けると同じ行が何度も並び、どれがどの一致か区別できない）。
+/// </summary>
+public sealed class SearchHitViewModel : ObservableObject
 {
+    /// <summary>最初の一致より前に残す文字数。サイドバーは狭く、長い前置きがあると一致箇所が右の外に出る。</summary>
+    private const int LeadingContext = 8;
+
+    /// <summary>表示する最大の文字数。圧縮されたコード等の極端に長い行で表示が重くならないようにする。</summary>
+    private const int MaxDisplayLength = 200;
+
+    private readonly string _line;
+    private readonly List<(int Start, int Length)> _matches = new();
+    private IReadOnlyList<SearchLineSegment>? _segments;
+
     public SearchHitViewModel(SearchHit hit)
     {
         FullPath = hit.FullPath;
         LineNumber = hit.LineNumber;
-        var line = hit.LineText;
-        var start = Math.Clamp(hit.ColumnStart, 0, line.Length);
-        var end = Math.Clamp(start + hit.MatchLength, start, line.Length);
-        Before = line[..start];
-        Match = line[start..end];
-        After = line[end..];
+        _line = hit.LineText;
+        AddMatch(hit);
     }
 
     public string FullPath { get; }
     public int LineNumber { get; }
-    public string Before { get; }
-    public string Match { get; }
-    public string After { get; }
+
+    /// <summary>この行にある一致の数。</summary>
+    public int MatchCount => _matches.Count;
+
+    public IReadOnlyList<SearchLineSegment> Segments => _segments ??= BuildSegments();
 
     /// <summary>色だけに依存しない読み上げ用テキスト（9.4節）。</summary>
-    public string AutomationName => $"{LineNumber}行目、{Before}{Match}{After}";
+    public string AutomationName => MatchCount == 1
+        ? $"{LineNumber}行目、{_line}"
+        : $"{LineNumber}行目、{MatchCount}件一致、{_line}";
+
+    /// <summary>同じ行の一致を足す（エンジンは行内の一致を左から順に返す）。</summary>
+    public void AddMatch(SearchHit hit)
+    {
+        var start = Math.Clamp(hit.ColumnStart, 0, _line.Length);
+        _matches.Add((start, Math.Clamp(hit.MatchLength, 0, _line.Length - start)));
+        _segments = null;
+        OnPropertyChanged(nameof(Segments));
+        OnPropertyChanged(nameof(AutomationName));
+    }
+
+    private IReadOnlyList<SearchLineSegment> BuildSegments()
+    {
+        var result = new List<SearchLineSegment>();
+        var first = _matches[0].Start;
+        var from = 0;
+        while (from < first && char.IsWhiteSpace(_line[from])) from++; // 字下げは詰める
+        var omitted = first - from > LeadingContext;
+        if (omitted)
+        {
+            from = first - LeadingContext;
+            // 英数字の単語の途中からは始めない（「for」が「…or」になると読み違える）。
+            while (from < first && IsAsciiWord(_line[from - 1]) && IsAsciiWord(_line[from])) from++;
+            while (from < first && char.IsWhiteSpace(_line[from])) from++;
+        }
+        from = AvoidSplit(from);
+        var to = AvoidSplit(Math.Min(_line.Length, from + MaxDisplayLength));
+
+        if (omitted) result.Add(new SearchLineSegment("…", false));
+        var position = from;
+        foreach (var (start, length) in _matches)
+        {
+            var matchStart = Math.Max(start, position);
+            var matchEnd = Math.Min(start + length, to);
+            if (matchStart >= to) break;
+            if (matchEnd <= matchStart) continue;
+            if (matchStart > position) result.Add(new SearchLineSegment(_line[position..matchStart], false));
+            result.Add(new SearchLineSegment(_line[matchStart..matchEnd], true));
+            position = matchEnd;
+        }
+        if (position < to) result.Add(new SearchLineSegment(_line[position..to], false));
+        if (to < _line.Length) result.Add(new SearchLineSegment("…", false));
+        return result;
+    }
+
+    private static bool IsAsciiWord(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
+
+    /// <summary>サロゲートペア（絵文字など）の間で切らない。</summary>
+    private int AvoidSplit(int index)
+        => index > 0 && index < _line.Length && char.IsLowSurrogate(_line[index]) ? index - 1 : index;
 }
 
 /// <summary>1ファイル分のヒットまとめ（ファイル→行ツリーの親ノード）。</summary>
@@ -49,8 +115,16 @@ public sealed class SearchFileGroupViewModel : ObservableObject
     public ObservableCollection<SearchHitViewModel> Hits { get; } = new();
     public bool IsExpanded { get => _isExpanded; set => SetProperty(ref _isExpanded, value); }
     public string FileName => Path.GetFileName(RelativePath);
-    public string HeaderText => $"{RelativePath} ({Hits.Count})";
-    public string AutomationName => $"{RelativePath}、{Hits.Count} 件";
+    /// <summary>一致の数（行の数ではない。すべて置換の件数と合わせる）。</summary>
+    public int MatchCount => Hits.Sum(h => h.MatchCount);
+    public string HeaderText => $"{RelativePath} ({MatchCount})";
+    public string AutomationName => $"{RelativePath}、{MatchCount} 件";
+
+    public void RaiseCountChanged()
+    {
+        OnPropertyChanged(nameof(HeaderText));
+        OnPropertyChanged(nameof(AutomationName));
+    }
 }
 
 /// <summary>
@@ -265,7 +339,15 @@ public sealed class SearchViewModel : ObservableObject
                 byPath[hit.FullPath] = group;
                 Groups.Add(group);
             }
-            group.Hits.Add(new SearchHitViewModel(hit));
+            // 同じファイルの一致は行の順に続けて届くため、直前の行と比べれば足りる
+            // （反映の区切りをまたいでも同じ）。
+            if (group.Hits.Count > 0 && group.Hits[^1].LineNumber == hit.LineNumber) group.Hits[^1].AddMatch(hit);
+            else group.Hits.Add(new SearchHitViewModel(hit));
+        }
+        // 見出しの件数は反映の区切りごとに更新する。
+        foreach (var path in pending.Select(h => h.FullPath).Distinct(StringComparer.Ordinal))
+        {
+            byPath[path].RaiseCountChanged();
         }
         pending.Clear();
     }
@@ -289,7 +371,7 @@ public sealed class SearchViewModel : ObservableObject
     /// 打ち切れるようにし、暴走を防いでいる。
     ///
     /// 打ち切られていない場合でも、1ファイルあたりの上限（<see cref="CrossFileSearchOptions.MaxHitsPerFile"/>）
-    /// に達したファイルがあると、画面上の件数（<see cref="SearchFileGroupViewModel.Hits"/>の数）は
+    /// に達したファイルがあると、画面上の件数（<see cref="SearchFileGroupViewModel.MatchCount"/>）は
     /// そのファイル内の実際の一致件数より少なく表示される。<see cref="CrossFileSearchEngine.ReplaceInFilesAsync"/>
     /// はファイル単位で正規表現の全置換を行う（ファイルは漏れない）ため置換自体は正しく行われるが、
     /// 確認ダイアログの件数表示が実態とずれるため、その旨を文言に明示する。
@@ -333,7 +415,7 @@ public sealed class SearchViewModel : ObservableObject
             else
             {
                 targets = Groups.Select(g => g.FullPath).ToList();
-                var totalHits = Groups.Sum(g => g.Hits.Count);
+                var totalHits = Groups.Sum(g => g.MatchCount);
                 message = perFileTruncatedCount == 0
                     ? $"{Groups.Count} ファイルの {totalHits} 件を「{ReplaceText}」に置換します。よろしいですか？"
                     : $"{Groups.Count} ファイルの {totalHits} 件以上を「{ReplaceText}」に置換します" +
@@ -382,7 +464,7 @@ public sealed class SearchViewModel : ObservableObject
             return;
         }
 
-        var totalHits = Groups.Sum(g => g.Hits.Count);
+        var totalHits = Groups.Sum(g => g.MatchCount);
         StatusText = totalHits == 0 ? "一致なし" : $"{totalHits} 件（{Groups.Count} ファイル）";
 
         // 上限値（MaxTotalHits・MaxHitsPerFile）は設定画面から変更できないため、打ち切った事実

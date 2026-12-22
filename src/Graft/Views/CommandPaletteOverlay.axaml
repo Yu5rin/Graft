@@ -22,6 +22,8 @@
     <Border Background="{DynamicResource BgElevated}"
             BorderBrush="{DynamicResource BorderSubtle}"
             BorderThickness="1"
+            CornerRadius="6"
+            BoxShadow="0 4 16 0 #40000000"
             Padding="8"
             AutomationProperties.Name="コマンドパレット: 操作を検索して実行">
         <StackPanel>
@@ -55,9 +57,27 @@
                                  Converter={x:Static local:Converters.CountIsNotZero}}"
                      AutomationProperties.Name="コマンドパレットの候補一覧（最大11件表示・スクロール可）">
                 <ListBox.Styles>
+                    <!-- 分類の見出しは行の一部だが、選択の塗りは操作の行だけに付けたい（見出しは選べる
+                         ものに見せない）。そのため項目の塗りを持たないテンプレートに差し替え、下の
+                         Border.paletteRow を塗る。 -->
                     <Style Selector="ListBoxItem">
                         <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
-                        <Setter Property="Padding" Value="6,4" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Template">
+                            <ControlTemplate>
+                                <ContentPresenter Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+                            </ControlTemplate>
+                        </Setter>
+                    </Style>
+                    <Style Selector="Border.paletteRow">
+                        <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                    <Style Selector="ListBoxItem:pointerover Border.paletteRow">
+                        <Setter Property="Background" Value="{DynamicResource BgHover}" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected Border.paletteRow">
+                        <Setter Property="Background" Value="{DynamicResource BgSelected}" />
                     </Style>
                     <!-- CanExecuteがfalseの項目は薄く表示し、押しても実行されないことを示す
                          （DiffView.axamlのGrid.diffCell.addedと同じ「行のルート要素へ
@@ -68,37 +88,48 @@
                 </ListBox.Styles>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <!-- マウスクリックでも確定（クイックオープンと同じ操作感）。 -->
-                        <Grid Tapped="OnResultTapped"
-                              Classes.disabled="{Binding !IsEnabled}"
-                              ColumnDefinitions="104,*,Auto">
-                            <!-- 分類名（ファイル／編集／表示／AIに渡す／AIから受け取る／履歴／設定とヘルプ）。
-                                 幅を固定して、操作名の左端を縦にそろえる。 -->
-                            <TextBlock Grid.Column="0"
-                                       Text="{Binding Category}"
-                                       Foreground="{DynamicResource TextSecondary}"
-                                       FontSize="{DynamicResource CaptionFontSize}"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding Title}"
-                                       Foreground="{DynamicResource TextPrimary}"
-                                       FontSize="{DynamicResource BodyFontSize}"
-                                       TextTrimming="CharacterEllipsis" />
-                            <Border Grid.Column="2"
-                                    Background="{DynamicResource BgSurface}"
-                                    BorderBrush="{DynamicResource BorderSubtle}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="6,1"
-                                    Margin="8,0,0,0"
-                                    IsVisible="{Binding HasGesture}">
-                                <TextBlock Text="{Binding GestureText}"
-                                           FontFamily="{DynamicResource CodeFontFamily}"
+                        <StackPanel>
+                            <!-- 分類の見出し（ファイル／編集／表示／AIに渡す／AIから受け取る／履歴／設定とヘルプ）。
+                                 行と同じ28pxにして、一覧の高さ（28の倍数）で行が半端に切れないようにする。 -->
+                            <Border Height="28" Padding="6,0"
+                                    IsVisible="{Binding ShowCategoryHeader}">
+                                <TextBlock Text="{Binding Category}"
+                                           Foreground="{DynamicResource TextSecondary}"
                                            FontSize="{DynamicResource CaptionFontSize}"
-                                           Foreground="{DynamicResource TextSecondary}" />
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Bottom"
+                                           Margin="0,0,0,4" />
                             </Border>
-                        </Grid>
+                            <!-- マウスクリックでも確定（クイックオープンと同じ操作感）。 -->
+                            <Border Classes="paletteRow" Height="28" Padding="6,0"
+                                    CornerRadius="{DynamicResource RadiusSm}"
+                                    Tapped="OnResultTapped">
+                                <Grid Classes.disabled="{Binding !IsEnabled}"
+                                      ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding Title}"
+                                               Margin="10,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               FontSize="{DynamicResource BodyFontSize}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Border Grid.Column="1"
+                                            Background="{DynamicResource BgSurface}"
+                                            BorderBrush="{DynamicResource BorderSubtle}"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="6,1"
+                                            Margin="8,0,0,0"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding HasGesture}">
+                                        <TextBlock Text="{Binding GestureText}"
+                                                   FontFamily="{DynamicResource CodeFontFamily}"
+                                                   FontSize="{DynamicResource CaptionFontSize}"
+                                                   Foreground="{DynamicResource TextSecondary}" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>

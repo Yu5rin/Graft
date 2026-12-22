@@ -23,8 +23,11 @@ public sealed class QuickOpenResultItem
     /// <summary>ファイル名のみ（強調表示対象）。</summary>
     public string FileName { get; }
 
+    /// <summary>ファイル名の横に添えるパス。直下のファイルはファイル名と同じになるので出さない。</summary>
+    public string PathHint => RelativePath == FileName ? string.Empty : RelativePath;
+
     /// <summary>色だけに依存しない読み上げ用テキスト（9.4節）。</summary>
-    public string AutomationName => $"{FileName}、{RelativePath}";
+    public string AutomationName => PathHint.Length == 0 ? FileName : $"{FileName}、{PathHint}";
 }
 
 /// <summary>

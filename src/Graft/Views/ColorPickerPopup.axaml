@@ -15,6 +15,19 @@
         FontSize="{DynamicResource BodyFontSize}"
         AutomationProperties.Name="色を変更">
     <!--
+        ColorViewの既定テーマは灰色の帯（SystemControlBackgroundBaseLowBrush）と青の下線
+        （システムのアクセント色）で、Graftのどのテーマにも合わない。このウィンドウの中だけで
+        参照先のリソースをテーマの色へ差し替える（アプリ全体のFluent系の部品には影響させない）。
+    -->
+    <Window.Resources>
+        <SolidColorBrush x:Key="SystemControlBackgroundBaseLowBrush" Color="{DynamicResource BgElevatedColor}" />
+        <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="{DynamicResource AccentColor}" />
+        <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="{DynamicResource TextPrimaryColor}" />
+        <SolidColorBrush x:Key="SystemControlForegroundBaseMediumBrush" Color="{DynamicResource TextSecondaryColor}" />
+        <SolidColorBrush x:Key="ColorViewContentBackgroundBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="TabItemHeaderSelectedPipeFill" Color="{DynamicResource AccentColor}" />
+    </Window.Resources>
+    <!--
         カラープレビュー機能（検討書「コード中のカラープレビュー」）のカラーピッカー。
         Pane実機で得られた知見（利用者指示のとおりそのまま踏襲）:
           - ドラッグで移動できる必要がある（色を選んでいる間、下のコードが見えないと困る）。
@@ -26,8 +39,9 @@
               「適用」で初めて1回だけ書き込むため、キャンセルは「何もしない」だけで安全に実現でき、
               適用後のアンドゥも通常のCtrl+Zで1回分の変更として戻る。
           - RGBの入力欄は幅を確保する（3桁が入りきらないと使えない）。
-            → ColorView自体に十分な幅（MinWidth）を与える。ColorView組み込みのHex入力欄も
-              あわせて表示し、3桁のRGB欄が仮に窮屈でも16進で確実に編集できる逃げ道を用意する。
+            → ColorView自体に十分な幅（MinWidth）を与える。16進の入力欄は、3桁のRGB欄が仮に窮屈でも
+              確実に編集できる逃げ道。ColorView組み込みの欄は2つ目のタブに隠れるため使わず、
+              タブの下に常に出る欄を自前で置く。
         ColorPicker（Avalonia.Controls.ColorPicker、Avalonia本体と同じMITライセンス）のColorViewを
         そのまま使う。自前のHSVピッカーを実装しない判断の理由はColorPickerPopup.axaml.csクラス
         コメント参照。
@@ -57,8 +71,15 @@
                                         IsAccentColorsVisible="False"
                                         IsColorSpectrumVisible="True"
                                         IsColorComponentsVisible="True"
-                                        IsHexInputVisible="True"
+                                        IsHexInputVisible="False"
                                         IsColorPreviewVisible="True" />
+                <Grid ColumnDefinitions="Auto,*">
+                    <TextBlock Text="16進" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource TextSecondary}" />
+                    <TextBox x:Name="HexBox" Grid.Column="1"
+                             FontFamily="{DynamicResource CodeFontFamily}"
+                             AutomationProperties.Name="色の16進表記" />
+                </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                     <Button x:Name="ApplyButton"
                             Content="適用"

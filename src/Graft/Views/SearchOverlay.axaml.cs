@@ -31,6 +31,7 @@ namespace Graft.Views;
 public partial class SearchOverlay : UserControl
 {
     private SearchHighlightRenderer? _renderer;
+    private CurrentMatchFrameRenderer? _frameRenderer;
     private TextEditor? _editor;
     private SearchOverlayViewModel? _viewModel;
 
@@ -83,6 +84,7 @@ public partial class SearchOverlay : UserControl
             _viewModel = new SearchOverlayViewModel(ui);
             DataContext = _viewModel;
             _renderer = new SearchHighlightRenderer(_viewModel);
+            _frameRenderer = new CurrentMatchFrameRenderer(_viewModel);
             _viewModel.MatchesChanged += OnMatchesChanged;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
@@ -92,9 +94,11 @@ public partial class SearchOverlay : UserControl
             if (_editor is not null && _renderer is not null)
             {
                 _editor.TextArea.TextView.BackgroundRenderers.Remove(_renderer);
+                if (_frameRenderer is not null) _editor.TextArea.TextView.BackgroundRenderers.Remove(_frameRenderer);
             }
             _editor = editor;
             if (_renderer is not null) _editor.TextArea.TextView.BackgroundRenderers.Add(_renderer);
+            if (_frameRenderer is not null) _editor.TextArea.TextView.BackgroundRenderers.Add(_frameRenderer);
 
             // B: マーカーバーは初回レイアウト後でないと可視ツリーに現れないため、Attach直後の
             // 同期的な探索では見つからないことが多い。Dispatcher.UIThread.Postで1フレーム
@@ -179,6 +183,7 @@ public partial class SearchOverlay : UserControl
     private void OnThemeChanged(object? sender, EventArgs e)
     {
         _renderer?.InvalidateThemeCache();
+        _frameRenderer?.InvalidateThemeCache();
         if (_editor is not null) TextViewRedraw.WithoutRemeasure(_editor.TextArea.TextView);
     }
 
@@ -217,12 +222,11 @@ public partial class SearchOverlay : UserControl
 
     /// <summary>
     /// ヒット箇所を強調表示する背景レンダラ（A: 検索ハイライトの作り直し）。全ヒットは
-    /// <c>SearchMatch</c>系、現在ヒットは<c>SearchCurrentMatch</c>系のトークン（9テーマ全てに
-    /// 新設。Themes/*.axaml参照）を塗り＋枠線で使う。塗りは不透明色（9テーマとも本文色との
-    /// WCAGコントラスト比4.5:1以上を実測済み。値の一覧はThemes/Dark.axamlの検索ハイライト
-    /// 節コメント参照）で、半透明には頼らない。枠線は現在ヒットを太く（1.5px、通常は1.0px）
-    /// することで、色が判別できなくても現在位置が分かるようにする（9.4「色だけに依存しない」
-    /// 方針。件数表示（StatusText）と実選択範囲であることも併せて補っている）。
+    /// <c>SearchMatch</c>系、現在ヒットは<c>SearchCurrentMatch</c>系のトークン（Themes/*.axaml参照）を
+    /// 使う。塗りは文字の色を殺さない淡い不透明色で、半透明には頼らない（Themes/Dark.axamlの検索
+    /// ハイライト節コメント参照）。現在ヒットは実際の選択範囲でもあり、選択の塗りがこの上に重なって
+    /// 塗りも枠も隠れるため、太い枠線は<see cref="CurrentMatchFrameRenderer"/>が文字より上の層へ描く
+    /// （色が判別しづらくても枠の太さで現在位置が分かる）。
     ///
     /// 【ブラシ・ペンのキャッシュ（A-3）】
     /// <see cref="Draw"/>は可視行が変わるたびに（スクロール・ウィンドウリサイズ・入力のたび
@@ -238,17 +242,13 @@ public partial class SearchOverlay : UserControl
     /// </summary>
     private sealed class SearchHighlightRenderer : IBackgroundRenderer
     {
-        // 現在ヒットの枠線を通常より太くする（1.5px）ことで、遠目や色弱等で色の違いが
-        // 判別しづらくても「太い枠＝現在位置」だと分かるようにする（9.4方針、クラスコメント参照）。
         private const double NormalBorderThickness = 1.0;
-        private const double CurrentBorderThickness = 1.5;
 
         private readonly SearchOverlayViewModel _viewModel;
 
         private IBrush? _matchFill;
         private IPen? _matchBorder;
         private IBrush? _currentFill;
-        private IPen? _currentBorder;
         private bool _brushesResolved;
 
         public SearchHighlightRenderer(SearchOverlayViewModel viewModel) => _viewModel = viewModel;
@@ -276,7 +276,8 @@ public partial class SearchOverlay : UserControl
             {
                 var isCurrent = i == _viewModel.CurrentIndex;
                 var fill = isCurrent ? _currentFill : _matchFill;
-                var border = isCurrent ? _currentBorder : _matchBorder;
+                // 現在ヒットの枠はCurrentMatchFrameRendererが上の層に描く。
+                var border = isCurrent ? null : _matchBorder;
                 var match = _viewModel.Matches[i];
                 if (match.Index < 0 || match.Index + match.Length > textLength) continue;
                 DrawMatch(textView, drawingContext, fill, border, match.Index, match.Length);
@@ -291,7 +292,6 @@ public partial class SearchOverlay : UserControl
             _matchFill = null;
             _matchBorder = null;
             _currentFill = null;
-            _currentBorder = null;
         }
 
         private void EnsureBrushes()
@@ -302,7 +302,6 @@ public partial class SearchOverlay : UserControl
             var matchFill = ResolveBrush("SearchMatchColor");
             var matchBorderBrush = ResolveBrush("SearchMatchBorderColor");
             var currentFill = ResolveBrush("SearchCurrentMatchColor");
-            var currentBorderBrush = ResolveBrush("SearchCurrentMatchBorderColor");
 
             if (matchFill is null || currentFill is null)
             {
@@ -317,10 +316,9 @@ public partial class SearchOverlay : UserControl
             // 枠線色（Border系）は塗りほど必須ではない（無くても塗りだけで視認できる）ため、
             // 欠けていてもDraw自体は続行し、その場合は枠線なし（brush=nullのPen）として扱う。
             _matchBorder = matchBorderBrush is not null ? new Pen(matchBorderBrush, NormalBorderThickness) : null;
-            _currentBorder = currentBorderBrush is not null ? new Pen(currentBorderBrush, CurrentBorderThickness) : null;
         }
 
-        private static void DrawMatch(TextView textView, DrawingContext dc, IBrush fill, IPen? border, int offset, int length)
+        internal static void DrawMatch(TextView textView, DrawingContext dc, IBrush? fill, IPen? border, int offset, int length)
         {
             var builder = new BackgroundGeometryBuilder { AlignToWholePixels = true, CornerRadius = 2 };
             builder.AddSegment(textView, new TextSegment { StartOffset = offset, EndOffset = offset + length });
@@ -328,7 +326,7 @@ public partial class SearchOverlay : UserControl
             if (geometry is not null) dc.DrawGeometry(fill, border, geometry);
         }
 
-        private static IBrush? ResolveBrush(string colorKey)
+        internal static IBrush? ResolveBrush(string colorKey)
         {
             if (Application.Current is not { } app
                 || !app.TryFindResource(colorKey, null, out var value)
@@ -339,6 +337,46 @@ public partial class SearchOverlay : UserControl
 
             // 塗り・枠線とも不透明色をそのまま使う（半透明に頼らない。クラスコメント参照）。
             return new SolidColorBrush(color);
+        }
+    }
+
+    /// <summary>
+    /// 現在ヒットの太い枠。<see cref="KnownLayer.Selection"/>に描くと、同じ範囲に掛かる選択の塗りに
+    /// 隠れて見えないため、キャレットと同じ最前面の層に枠だけ（塗りなし＝文字は隠れない）を描く。
+    /// </summary>
+    private sealed class CurrentMatchFrameRenderer : IBackgroundRenderer
+    {
+        private const double Thickness = 2.0;
+        private readonly SearchOverlayViewModel _viewModel;
+        private IPen? _pen;
+        private bool _resolved;
+
+        public CurrentMatchFrameRenderer(SearchOverlayViewModel viewModel) => _viewModel = viewModel;
+
+        public KnownLayer Layer => KnownLayer.Caret;
+
+        public void InvalidateThemeCache()
+        {
+            _resolved = false;
+            _pen = null;
+        }
+
+        public void Draw(TextView textView, DrawingContext drawingContext)
+        {
+            var index = _viewModel.CurrentIndex;
+            if (!_viewModel.IsOpen || index < 0 || index >= _viewModel.Matches.Count) return;
+            if (!TextViewRenderGuard.CanDraw(textView)) return;
+            var match = _viewModel.Matches[index];
+            if (match.Index < 0 || match.Index + match.Length > (textView.Document?.TextLength ?? 0)) return;
+
+            if (!_resolved)
+            {
+                _resolved = true;
+                var brush = SearchHighlightRenderer.ResolveBrush("SearchCurrentMatchBorderColor");
+                _pen = brush is null ? null : new Pen(brush, Thickness);
+            }
+            if (_pen is null) return;
+            SearchHighlightRenderer.DrawMatch(textView, drawingContext, null, _pen, match.Index, match.Length);
         }
     }
 }

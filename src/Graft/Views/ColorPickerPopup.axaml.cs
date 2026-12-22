@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace Graft.Views;
 
@@ -58,7 +59,25 @@ public partial class ColorPickerPopup : Window
         // （QueueWindow等、本プロジェクトの他のダイアログと同じ作法。Window.Activate()だけでは
         // キーボードフォーカスが移らない環境があったため、実際にフォーカス可能な要素を明示的に
         // フォーカスすることで確実性を上げる）。
-        Loaded += (_, _) => ApplyButton.Focus();
+        Loaded += (_, _) =>
+        {
+            ApplyButton.Focus();
+            NameTabs();
+        };
+
+        Picker.ColorChanged += (_, _) =>
+        {
+            // 入力中の欄は書き戻さない（打っている途中の文字が整形されて消えないように）。
+            if (!HexBox.IsFocused) ShowHex();
+        };
+        HexBox.TextChanged += (_, _) =>
+        {
+            if (HexBox.IsFocused && TryParseHex(HexBox.Text, Picker.IsAlphaEnabled, Picker.Color.A, out var color))
+            {
+                Picker.Color = color;
+            }
+        };
+        HexBox.LostFocus += (_, _) => ShowHex();
     }
 
     /// <summary>表示前に呼ぶ。<paramref name="alphaEnabled"/>は編集対象のリテラルが元々アルファを
@@ -69,6 +88,43 @@ public partial class ColorPickerPopup : Window
         Picker.IsAlphaEnabled = alphaEnabled;
         Picker.IsAlphaVisible = alphaEnabled;
         Picker.Color = initialColor;
+        ShowHex();
+    }
+
+    private void ShowHex() => HexBox.Text = FormatHex(Picker.Color, Picker.IsAlphaEnabled);
+
+    /// <summary>CSSと同じ並び（#RRGGBB、不透明度があれば#RRGGBBAA）。編集対象がコードの中の色なので合わせる。</summary>
+    internal static string FormatHex(Color c, bool alpha)
+        => alpha ? $"#{c.R:X2}{c.G:X2}{c.B:X2}{c.A:X2}" : $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
+    /// <summary>6桁（不透明度があれば8桁も）だけを受け付ける。打っている途中の3桁などは反映しない。</summary>
+    internal static bool TryParseHex(string? text, bool alpha, byte currentAlpha, out Color color)
+    {
+        color = default;
+        var hex = text?.Trim().TrimStart('#') ?? string.Empty;
+        if (hex.Length != 6 && !(alpha && hex.Length == 8)) return false;
+        if (!uint.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out var value)) return false;
+        var a = hex.Length == 8 ? (byte)value : currentAlpha;
+        if (hex.Length == 8) value >>= 8;
+        color = Color.FromArgb(a, (byte)(value >> 16), (byte)(value >> 8), (byte)value);
+        return true;
+    }
+
+    /// <summary>
+    /// タブは記号だけで、何が切り替わるのか分からないため、言葉に差し替える。ColorViewの内部
+    /// テンプレートのTabItemなので、表示後に見た目の木から探す（見つからなければ記号のまま）。
+    /// </summary>
+    private void NameTabs()
+    {
+        var names = new[] { "色の面", "パレット", "数値" };
+        var tabs = Picker.GetVisualDescendants().OfType<TabItem>().ToList();
+        if (tabs.Count != names.Length) return;
+        for (var i = 0; i < tabs.Count; i++)
+        {
+            tabs[i].Header = names[i];
+            tabs[i].HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+            Avalonia.Automation.AutomationProperties.SetName(tabs[i], names[i]);
+        }
     }
 
     private void OnApplyClicked(object? sender, RoutedEventArgs e) => Resolve(confirmed: true);

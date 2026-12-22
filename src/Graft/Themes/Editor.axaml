@@ -41,14 +41,9 @@
   コメント「実機での指摘2」参照）。
     - 塗り: BgElevated（本文の背景BgBaseよりわずかに明暗差がある「浮いた面」用
       トークン。マーカーの■自体を背景から分離して見せる）
-    - 枠・＋－: TextPrimary（9テーマ全件でBgElevatedとのコントラスト比を
-      WCAG相対輝度計算で検算済み。最も低いSolarizedDarkでも4.86:1、他は
-      7:1以上あり、いずれもWCAG AA(4.5:1)を満たす。中間色のTextSecondaryだと
-      SolarizedLightで3.64:1・Nightで3.79:1しかなく基準未達のため採らなかった）
-    - ホバー/選択中の塗り: BgHover（他のホバー表現と統一）。枠・＋－は
-      ホバーでも読みやすさを最優先しTextPrimaryのまま据え置く（Accentへ
-      変える案も検討したが、Accent対BgHoverのコントラストがSepiaで2.92:1・
-      SolarizedLightで2.96:1などWCAG AA未達のテーマがあり不採用）。
+    - 枠・＋－: FoldingMarker（背景との比3:1以上の薄い色。以前はTextPrimaryで、並んだ四角が
+      コードより目立った。塗りBgElevatedに対しても3:1以上なので＋－は潰れない）
+    - ホバー中の枠・＋－: TextPrimary（カーソルを乗せた1件だけ濃くする）。塗りはBgHover
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -62,12 +57,13 @@
         <Setter Property="Background" Value="{DynamicResource BgBase}" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="FontFamily" Value="{DynamicResource CodeFontFamily}" />
-        <Setter Property="LineNumbersForeground" Value="{DynamicResource TextDisabled}" />
+        <!-- 行番号は読ませる文字なので無効の色を使わない（暗いテーマで約2.7:1だった）。 -->
+        <Setter Property="LineNumbersForeground" Value="{DynamicResource TextPlaceholder}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="4" />
 
         <!-- 折りたたみマーカーの＋－（クラスコメント参照）。 -->
-        <Setter Property="folding:FoldingMargin.FoldingMarkerBrush" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="folding:FoldingMargin.FoldingMarkerBrush" Value="{DynamicResource FoldingMarker}" />
         <Setter Property="folding:FoldingMargin.FoldingMarkerBackgroundBrush" Value="{DynamicResource BgElevated}" />
         <Setter Property="folding:FoldingMargin.SelectedFoldingMarkerBrush" Value="{DynamicResource TextPrimary}" />
         <Setter Property="folding:FoldingMargin.SelectedFoldingMarkerBackgroundBrush" Value="{DynamicResource BgHover}" />

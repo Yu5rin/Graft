@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+             xmlns:aer="clr-namespace:AvaloniaEdit.Rendering;assembly=AvaloniaEdit"
+             xmlns:aee="clr-namespace:AvaloniaEdit.Editing;assembly=AvaloniaEdit"
              xmlns:local="clr-namespace:Graft.Views"
              x:Class="Graft.Views.EditorPane"
              x:Name="Root"
@@ -48,6 +50,22 @@
         -->
         <Style Selector="ListBoxItem:selected Button.tabClose">
             <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <!-- 選択と現在行の色。指定しないとAvaloniaEditの既定（青#0078D7と水色）が出て、選択中の本文が
+             読みにくく、どのテーマにも合わない。TextArea・TextViewのプロパティはTextEditorの
+             ControlThemeからは届かないため、ここで当てる。文字の色分けは選択中も保つ
+             （SelectionForegroundは指定しない）。 -->
+        <Style Selector="aee|TextArea">
+            <Setter Property="SelectionBrush" Value="{DynamicResource EditorSelection}" />
+            <Setter Property="SelectionForeground" Value="{x:Null}" />
+            <Setter Property="SelectionBorder" Value="{x:Null}" />
+        </Style>
+        <Style Selector="aer|TextView">
+            <Setter Property="CurrentLineBackground" Value="{DynamicResource EditorCurrentLine}" />
+            <!-- 枠は指定を外す（null）と部品の既定の色が出るため、透明の線にする。 -->
+            <Setter Property="CurrentLineBorder">
+                <Pen Brush="Transparent" Thickness="0" />
+            </Setter>
         </Style>
     </UserControl.Styles>
 
