@@ -19,16 +19,13 @@ namespace Graft.Views;
 /// </summary>
 public partial class ShellWindow : Window
 {
-    /// <summary>接ぎ木パネルが折りたたまれているときのヘッダーのみの高さ（GraftPanel.axamlと一致させる）。</summary>
-    internal const double GraftPanelHeaderHeight = 32;
-
     // 要望1（実機からの改善要望）: GridSplitterでドラッグして潰せる下限。
     // 0まで潰せると二度と戻せなくなって詰む（マウスで再び広げる手がかりが無くなる）ため、
     // サイドビュー・接ぎ木パネルそれぞれに「これ以上は狭められない」下限を設ける。
     // サイドビュー: 履歴・検索ペインのフィルタ用ドロップダウン等が実機でも窮屈にならない
     // 最小幅として180pxを採用（既定値260pxの約7割）。
     internal const double SideViewMinWidth = 180;
-    // 接ぎ木パネル: ヘッダー32px＋パッチ行が最低2〜3件見える高さとして120pxを採用。
+    // 接ぎ木パネル: ヘッダー約36px＋パッチ行が最低2〜3件見える高さとして120pxを採用。
     internal const double GraftPanelMinHeight = 120;
     // 接ぎ木パネル（右配置）: ヘッダーのボタン群（開閉・配置切替・修正を依頼・プレビュー・適用）が
     // 横一列に並ぶため、下配置の120pxのような狭さは許容できない。仕様書の目安値は240pxだったが、
@@ -474,7 +471,12 @@ public partial class ShellWindow : Window
         else
         {
             GraftPanelRow.MinHeight = 0;
-            GraftPanelRow.Height = new GridLength(GraftPanelHeaderHeight);
+            // 折りたたみ中の行の高さは、ヘッダーの実寸に合わせる（Auto）。以前は32px固定で、ヘッダーの
+            // ボタン（実測約35px）の下端が切れていた。展開中のヘッダーは PaneHeaderHeight（36px）以上の
+            // 成り行きの高さなので、Auto にすると開閉どちらでも同じ帯になる。ボタンをこの帯だけ低くする
+            // 案は、展開中の見た目まで変わるため採らなかった。固定の36pxにしないのは、字体によって
+            // ボタンが高くなる環境でも切れないようにするため。
+            GraftPanelRow.Height = GridLength.Auto;
             GraftSplitterRow.Height = new GridLength(0);
             GraftSplitter.IsVisible = false;
         }
@@ -490,7 +492,7 @@ public partial class ShellWindow : Window
     /// 折りたたみ時（利用者からの指摘2対応）: 以前は幅0まで完全にたたんでいたが、それだと
     /// 掴む対象が画面から消えてしまい、Ctrl+Jか配置切替ボタンの存在を知らないと二度と
     /// 展開できず「復帰しづらい」という利用者からの指摘があった。下配置の折りたたみと同じ
-    /// 32pxのヘッダー帯を画面下部に表示する（列側は幅0のまま・行側[2]をヘッダー高さへ）ことで、
+    /// ヘッダーの帯を画面下部に表示する（列側は幅0のまま・行側[2]をヘッダー高さへ）ことで、
     /// 右配置のままでも下配置と同じ手がかりで再展開できるようにする。
     /// 配置の設定値（GraftPanelPlacement）自体はRightのまま変えない。展開すると
     /// ApplyGraftPanelStateRightのIsGraftPanelOpen=true側の分岐へ戻り、列（右）配置が復活する。
@@ -515,7 +517,7 @@ public partial class ShellWindow : Window
         else
         {
             // 折りたたみ中は下配置の折りたたみ（ApplyGraftPanelStateBottomのelse側）と
-            // 見た目を完全に揃える: 列側は幅0、行側[2]はヘッダー高さ(32px)のみ、
+            // 見た目を完全に揃える: 列側は幅0、行側[2]はヘッダー高さのみ、
             // パネル自体もGrid.Row=2/Grid.Column=0へ一時的に移す。
             GraftPanelColumn.MinWidth = 0;
             GraftPanelColumn.Width = new GridLength(0);
@@ -523,7 +525,12 @@ public partial class ShellWindow : Window
             GraftSplitterRight.IsVisible = false;
 
             GraftPanelRow.MinHeight = 0;
-            GraftPanelRow.Height = new GridLength(GraftPanelHeaderHeight);
+            // 折りたたみ中の行の高さは、ヘッダーの実寸に合わせる（Auto）。以前は32px固定で、ヘッダーの
+            // ボタン（実測約35px）の下端が切れていた。展開中のヘッダーは PaneHeaderHeight（36px）以上の
+            // 成り行きの高さなので、Auto にすると開閉どちらでも同じ帯になる。ボタンをこの帯だけ低くする
+            // 案は、展開中の見た目まで変わるため採らなかった。固定の36pxにしないのは、字体によって
+            // ボタンが高くなる環境でも切れないようにするため。
+            GraftPanelRow.Height = GridLength.Auto;
             GraftSplitterRow.Height = new GridLength(0);
             GraftSplitter.IsVisible = false;
 

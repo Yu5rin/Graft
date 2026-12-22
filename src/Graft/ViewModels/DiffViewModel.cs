@@ -214,6 +214,24 @@ public sealed partial class DiffViewModel : ObservableObject
     /// <summary>インライン編集が1件以上あるかどうか。</summary>
     public bool HasInlineEdits => InlineEdits.Count > 0;
 
+    /// <summary>
+    /// 差分の表示行が1つでもあるかどうか。false のとき DiffView は表示の切り替えと差分の一覧を隠す
+    /// （SEARCH部が見つからないブロックは差分が空で、以前は効き目の無いボタンと空白だけが残っていた）。
+    /// </summary>
+    public bool HasDiffLines => Lines.Count > 0;
+
+    /// <summary>
+    /// インライン編集を画面の高さいっぱいに伸ばすかどうか。差分が無く、編集が1件のときだけ。
+    /// 2件以上は高さを分け合うと編集欄が潰れるため、従来の高さ（220px）のまま上から並べる。
+    /// </summary>
+    public bool FillsWithInlineEdit => !HasDiffLines && InlineEdits.Count == 1;
+
+    private void NotifyDiffLinePresenceChanged()
+    {
+        OnPropertyChanged(nameof(HasDiffLines));
+        OnPropertyChanged(nameof(FillsWithInlineEdit));
+    }
+
     /// <summary>ブロックの差分を読み込んで表示する。</summary>
     public void Load(BlockPlan plan)
     {
@@ -269,6 +287,7 @@ public sealed partial class DiffViewModel : ObservableObject
         OnPropertyChanged(nameof(FilePath));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(HasInlineEdits));
+        NotifyDiffLinePresenceChanged();
     }
 
     // ------------------------------------------------------------------
@@ -352,8 +371,13 @@ public sealed partial class DiffViewModel : ObservableObject
                 ? null
                 : edited => adopter(plan, pair, edited);
 
+            // 接ぎ木パネルの画面では、この失敗の文が一覧の行にも出ている。同じ文を2か所に
+            // 出さないための照合に使う（InlineEditViewModel.ResultText 参照）。
+            var listed = adopter is null ? null : plan.Issues.Select(i => i.ToDisplayText()).ToArray();
+
             InlineEdits.Add(new InlineEditViewModel(
-                plan.Path, pair, fileText, srBlock.Occurrence, options, _settings.Syntax.Enabled, _ui, adoptHandler));
+                plan.Path, pair, fileText, srBlock.Occurrence, options, _settings.Syntax.Enabled, _ui, adoptHandler,
+                listed));
         }
     }
 

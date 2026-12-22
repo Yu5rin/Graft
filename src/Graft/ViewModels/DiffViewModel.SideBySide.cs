@@ -79,6 +79,7 @@ public sealed partial class DiffViewModel
         }
         MaxLineCells = maxCells;
         HorizontalOffset = 0;
+        NotifyDiffLinePresenceChanged();
     }
 
     // ------------------------------------------------------------------

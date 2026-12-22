@@ -35,10 +35,51 @@
         <Style Selector="Grid.diffCell.removed Rectangle.diffBarDashed">
             <Setter Property="IsVisible" Value="True" />
         </Style>
+
+        <!--
+            並列表示では、左（変更前）は旧の行番号だけ、右（変更後）は新の行番号だけを出す。
+            以前は左右とも旧・新の2列を描いていた。左の新番号・右の旧番号は変更行では必ず空で、
+            変更の無い行では反対側と同じ数字が繰り返されるだけで、本文の幅を片側40pxずつ
+            奪っていた（実機の画面で確認）。統合表示（左のセルだけを使う）は2列のまま。
+
+            番号そのものの IsVisible は「行番号を表示する」設定にバインドしており、ローカル値は
+            Styleより強くて上書きできない。そのため外側の Panel（oldNoHost / newNoHost）を
+            隠す。これで設定（番号）と表示方式（左右どちら側か）が独立に効き、列は Auto なので
+            隠した分だけ本文が左へ寄る。幅の固定値は DiffView.axaml.cs の横スクロール計算にもある。
+        -->
+        <Style Selector="ContentControl.beforeSide Panel.newNoHost">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ContentControl.afterSide Panel.oldNoHost">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!--
+            差分の行が1つも無いブロック（SEARCH部が見つからない E101、ファイルが無い E210 など）では、
+            表示の切り替えと差分の一覧を隠し、その下の案内・インライン編集を空いた「*」の行（2）へ
+            移す。隠すだけだと「*」の行が空のまま残り、下に余白ができるだけになるため。
+            インライン編集が1件のときは、編集欄を高さいっぱいに伸ばす（InlineEditPanel の .fill）。
+        -->
+        <Style Selector="ItemsControl#InlineEditList">
+            <Setter Property="Grid.Row" Value="4" />
+        </Style>
+        <Style Selector="ItemsControl#InlineEditList.noDiff">
+            <Setter Property="Grid.Row" Value="2" />
+        </Style>
+        <Style Selector="ItemsControl#InlineEditList > ContentPresenter">
+            <Setter Property="DockPanel.Dock" Value="Top" />
+        </Style>
+        <Style Selector="Border#MissingFilePanel">
+            <Setter Property="Grid.Row" Value="4" />
+        </Style>
+        <Style Selector="Border#MissingFilePanel.noDiff">
+            <Setter Property="Grid.Row" Value="2" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
     </UserControl.Styles>
 
     <UserControl.Resources>
-        <!-- 1セル（変更前 or 変更後の片側）の共通描画。行番号2列＋左端3pxバー＋コード本体。 -->
+        <!-- 1セル（変更前 or 変更後の片側）の共通描画。行番号（統合は2列、並列は片側1列）＋左端3pxバー＋コード本体。 -->
         <DataTemplate x:Key="CellTemplate" DataType="vm:DiffCellViewModel">
             <Grid Classes="diffCell"
                   Classes.added="{Binding IsAdded}"
@@ -46,14 +87,18 @@
                   Background="Transparent"
                   ColumnDefinitions="Auto,Auto,3,*">
 
-                <TextBlock Grid.Column="0" Text="{Binding OldLineText}" Width="40" Padding="4,0,8,0"
-                           TextAlignment="Right" Foreground="{DynamicResource TextSecondary}"
-                           FontFamily="{DynamicResource CodeFontFamily}"
-                           IsVisible="{Binding DataContext.ShowLineNumbers, ElementName=Root}" />
-                <TextBlock Grid.Column="1" Text="{Binding NewLineText}" Width="40" Padding="4,0,8,0"
-                           TextAlignment="Right" Foreground="{DynamicResource TextSecondary}"
-                           FontFamily="{DynamicResource CodeFontFamily}"
-                           IsVisible="{Binding DataContext.ShowLineNumbers, ElementName=Root}" />
+                <Panel Grid.Column="0" Classes="oldNoHost">
+                    <TextBlock Classes="oldNo" Text="{Binding OldLineText}" Width="40" Padding="4,0,8,0"
+                               TextAlignment="Right" Foreground="{DynamicResource TextSecondary}"
+                               FontFamily="{DynamicResource CodeFontFamily}"
+                               IsVisible="{Binding DataContext.ShowLineNumbers, ElementName=Root}" />
+                </Panel>
+                <Panel Grid.Column="1" Classes="newNoHost">
+                    <TextBlock Classes="newNo" Text="{Binding NewLineText}" Width="40" Padding="4,0,8,0"
+                               TextAlignment="Right" Foreground="{DynamicResource TextSecondary}"
+                               FontFamily="{DynamicResource CodeFontFamily}"
+                               IsVisible="{Binding DataContext.ShowLineNumbers, ElementName=Root}" />
+                </Panel>
 
                 <Panel Grid.Column="2">
                     <Border Classes="diffBar"
@@ -101,8 +146,9 @@
                                                   Converter={x:Static views:Converters.BoolToStarGridLength}}" />
                     </Grid.ColumnDefinitions>
                     <ContentControl Grid.Column="0" Content="{Binding Left}"
+                                    Classes.beforeSide="{Binding DataContext.IsSideBySide, ElementName=Root}"
                                     ContentTemplate="{StaticResource CellTemplate}" />
-                    <ContentControl Grid.Column="1" Content="{Binding Right}"
+                    <ContentControl Grid.Column="1" Content="{Binding Right}" Classes="afterSide"
                                     ContentTemplate="{StaticResource CellTemplate}"
                                     IsVisible="{Binding DataContext.IsSideBySide, ElementName=Root}" />
                 </Grid>
@@ -112,8 +158,10 @@
 
     <Grid Background="{DynamicResource BgSurface}" RowDefinitions="Auto,Auto,*,Auto,Auto">
 
-        <!-- ツールバー -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="{DynamicResource SpacingSmThickness}">
+        <!-- ツールバー。どの切り替えも差分の行に効くものなので、行が無いときは出さない
+             （閉じる「×」は EditorPane がこの上に重ねて置いているため、隠れない）。 -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="{DynamicResource SpacingSmThickness}"
+                    IsVisible="{Binding HasDiffLines}">
             <RadioButton x:Name="SideBySideRadio" Content="並列" Margin="0,0,8,0" VerticalAlignment="Center"
                          IsChecked="{Binding IsSideBySide}" AutomationProperties.Name="並列表示に切り替え"
                          views:HelpTip.Standard="変更前と変更後を左右に並べて表示します。"
@@ -181,6 +229,7 @@
 
         <!-- diff本体（表示範囲のみレンダリング） -->
         <ListBox x:Name="DiffListBox" Grid.Row="2" ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource RowTemplate}"
+                 IsVisible="{Binding HasDiffLines}"
                  Background="Transparent" BorderThickness="0"
                  FontFamily="{DynamicResource CodeFontFamily}" FontSize="{Binding CodeFontSize}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -241,11 +290,22 @@
              対象ファイルが存在しない（E210）場合はここではなく下のMissingFilePanelを出す
              （DiffViewModel.IsMissingFile・BuildInlineEditsのコメント参照。E210のときは
              InlineEditsが常に空になるため、この2つが同時に表示されることはない）。 -->
-        <ItemsControl Grid.Row="4" ItemsSource="{Binding InlineEdits}"
+        <!-- 行（Grid.Row）は上の Style が決める。ItemsPanel を DockPanel にしているのは、「*」の行へ
+             移したときに最後の1件へ残りの高さを渡すため（StackPanel は高さを無限で測るので、
+             編集欄が実ファイルの全行ぶんまで伸びてしまう）。Auto の行では StackPanel と同じ並びになる。 -->
+        <ItemsControl x:Name="InlineEditList" ItemsSource="{Binding InlineEdits}"
+                      Classes.noDiff="{Binding !HasDiffLines}"
                       IsVisible="{Binding HasInlineEdits}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <DockPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:InlineEditViewModel">
-                    <views:InlineEditPanel DataContext="{Binding}" />
+                    <views:InlineEditPanel DataContext="{Binding}"
+                                           Classes.noDiff="{Binding !DataContext.HasDiffLines, ElementName=Root}"
+                                           Classes.fill="{Binding DataContext.FillsWithInlineEdit, ElementName=Root}" />
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -258,7 +318,8 @@
             ここでは編集を促さず、事実（ファイルが無いこと・確認した絶対パス）と、次に取れる
             現実的な行動（パスの確認／新規作成として作り直してもらう）だけを案内する。
         -->
-        <Border Grid.Row="4" IsVisible="{Binding IsMissingFile}"
+        <Border x:Name="MissingFilePanel" IsVisible="{Binding IsMissingFile}"
+                Classes.noDiff="{Binding !HasDiffLines}"
                 Background="{DynamicResource BgElevated}" BorderBrush="{DynamicResource StateError}"
                 BorderThickness="0,1,0,0" Padding="{DynamicResource SpacingMdThickness}">
             <StackPanel Spacing="6">

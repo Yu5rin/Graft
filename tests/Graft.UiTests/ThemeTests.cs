@@ -43,7 +43,7 @@ public class ThemeTests : IDisposable
         "BorderSubtleColor", "BorderSubtle",
         "DiffAddBgColor", "DiffAddBg", "DiffAddBarColor", "DiffAddBar",
         "DiffDelBgColor", "DiffDelBg", "DiffDelBarColor", "DiffDelBar",
-        "StateWarnColor", "StateWarn", "StateErrorColor", "StateError", "StateOkColor", "StateOk",
+        "StateWarnColor", "StateWarn", "StateErrorColor", "StateError", "StateErrorTextColor", "StateErrorText", "StateOkColor", "StateOk",
         "SyntaxKeywordColor", "SyntaxKeyword", "SyntaxStringColor", "SyntaxString",
         "SyntaxNumberColor", "SyntaxNumber", "SyntaxCommentColor", "SyntaxComment",
         "SyntaxFunctionColor", "SyntaxFunction", "SyntaxTypeColor", "SyntaxType",

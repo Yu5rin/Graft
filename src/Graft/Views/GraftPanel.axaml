@@ -297,8 +297,10 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
+                                                <!-- StateError ではなく文字専用の StateErrorText を使う。選択行の背景
+                                                     （BgSelected）の上では StateError が 4.5:1 に届かないテーマがある。 -->
                                                 <TextBlock Text="{Binding}" FontSize="{DynamicResource CaptionFontSize}"
-                                                           Foreground="{DynamicResource StateError}"
+                                                           Foreground="{DynamicResource StateErrorText}"
                                                            TextWrapping="Wrap" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

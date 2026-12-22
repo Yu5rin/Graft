@@ -49,7 +49,9 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
     private readonly MatchEngine _matchEngine;
     private readonly IUiTimer _debounceTimer;
     private readonly Func<SearchReplacePair, Task>? _adoptHandler;
+    private readonly IReadOnlyList<string>? _listedIssueTexts;
     private string _searchText;
+    private string _resultText = string.Empty;
     private string _resultSummary = string.Empty;
     private bool _isMatchSuccessful;
     private MatchStage _resultStage = MatchStage.None;
@@ -63,12 +65,16 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
     /// ドライランのやり直しを行う処理。null のとき（適用前プレビューなど、差し替えの意味が無い
     /// 場所）は <see cref="CanAdopt"/> が常に false になり、操作自体が出ない。
     /// </param>
+    /// <param name="listedIssueTexts">
+    /// このパネルの外（接ぎ木パネルの一覧の行）に、すでに表示している問題の文。無ければ null。
+    /// </param>
     public InlineEditViewModel(string filePath, SearchReplacePair originalPair, string fileText,
         OccurrenceSpec occurrence, MatchOptions matchOptions, bool syntaxEnabled, IUiServices ui,
-        Func<SearchReplacePair, Task>? adoptHandler = null)
+        Func<SearchReplacePair, Task>? adoptHandler = null, IReadOnlyList<string>? listedIssueTexts = null)
     {
         ArgumentNullException.ThrowIfNull(ui);
         _adoptHandler = adoptHandler;
+        _listedIssueTexts = listedIssueTexts;
         AdoptCommand = new AsyncRelayCommand(AdoptAsync, () => CanAdopt, context: "SEARCH部の修正の取り込み");
         FilePath = filePath;
         _originalPair = originalPair;
@@ -124,6 +130,16 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
 
     /// <summary>再判定結果の説明文（成功時はどの段階で一致したか、失敗時は理由）。</summary>
     public string ResultSummary { get => _resultSummary; private set => SetProperty(ref _resultSummary, value); }
+
+    /// <summary>
+    /// パネルに出す再判定結果の文。ふつうは <see cref="ResultSummary"/> と同じ。
+    ///
+    /// ただし「まだ書き換えていない」状態の失敗が一覧の行と同じ文のときは、エラーコードと次の操作だけの
+    /// 短い文にする。解析直後は、同じ E101 の長い文が行とこのパネルの2か所に並んでいた。
+    /// 書き換えた後の結果（成功・別のエラー・同じエラーのまま）は、知らせが失われないよう常に全文を出す。
+    /// 行に同じ文が無い場合（適用前の確認窓など、行に文を出さない画面）も省かない。
+    /// </summary>
+    public string ResultText { get => _resultText; private set => SetProperty(ref _resultText, value); }
 
     /// <summary>再判定結果のマッチ段階。未成功時は <see cref="MatchStage.Failed"/> または <see cref="MatchStage.None"/>。</summary>
     public MatchStage ResultStage { get => _resultStage; private set => SetProperty(ref _resultStage, value); }
@@ -189,6 +205,11 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
     {
         _isMatchPending = false;
         RunMatchCore();
+        // 表示する文は再判定の時点で決める。入力のたびに切り替えると、200ms後の再判定が走るまでの間、
+        // 直前の（古い）長い文が一瞬現れてしまう。
+        ResultText = !HasEdits && !IsMatchSuccessful && _listedIssueTexts?.Contains(ResultSummary) == true
+            ? DescribeListedFailure()
+            : ResultSummary;
         NotifyCanAdoptChanged();
     }
 
@@ -221,6 +242,10 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
             ApplyFailure(result);
         }
     }
+
+    // ResultSummary は「E101 …」のようにコードで始まる（GraftIssue.ToDisplayText）。
+    private string DescribeListedFailure()
+        => $"{ResultSummary.Split(' ', 2)[0]}: SEARCH部を書き換えると、ここに再判定の結果を表示します";
 
     private void ApplySuccess(MatchStage stage, int matchCount)
     {

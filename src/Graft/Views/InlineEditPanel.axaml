@@ -12,12 +12,36 @@
         v2.0のWPF版からの差分: Visibility は IsVisible（bool）へ。仮想化はAvaloniaの
         ListBoxが既定で行うためVirtualizingPanelの添付プロパティ指定は不要。
     -->
+    <UserControl.Styles>
+        <!--
+            編集欄の高さは既定で220px。差分の行が無く高さが余るとき（.fill。DiffView が付ける）は
+            残り全部まで伸ばす。行の定義を「*」にしてあるのはそのためで、高さが無限で測られる
+            Auto の行に置いたときは、この Height がそのまま効いて従来と同じ大きさになる。
+        -->
+        <Style Selector="Grid#EditArea">
+            <Setter Property="Height" Value="220" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="views|InlineEditPanel.fill Grid#EditArea">
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="MinHeight" Value="220" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="StackPanel#Header">
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <!-- 差分が無いときはこの見出しが画面の一番上に来る。右上に重なる閉じる「×」の分を空ける。 -->
+        <Style Selector="views|InlineEditPanel.noDiff StackPanel#Header">
+            <Setter Property="Margin" Value="0,0,32,8" />
+        </Style>
+    </UserControl.Styles>
+
     <Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0"
             Background="{DynamicResource BgElevated}" Padding="{DynamicResource SpacingMdThickness}">
-        <Grid RowDefinitions="Auto,Auto,220">
+        <Grid RowDefinitions="Auto,Auto,*">
 
             <!-- ヘッダー -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+            <StackPanel x:Name="Header" Grid.Row="0" Orientation="Horizontal" ClipToBounds="True">
                 <views:IconGlyph Data="{DynamicResource IconXCircleGeometry}"
                                  Stroke="{DynamicResource StateError}" Margin="0,0,8,0" />
                 <TextBlock Text="マッチ失敗: SEARCH部を編集して再判定し、そのまま適用に含められます"
@@ -40,7 +64,7 @@
                         <views:IconGlyph Data="{DynamicResource IconXCircleGeometry}"
                                          Stroke="{DynamicResource StateError}" Margin="0,0,8,0"
                                          IsVisible="{Binding !IsMatchSuccessful}" />
-                        <TextBlock Text="{Binding ResultSummary}" VerticalAlignment="Center"
+                        <TextBlock Text="{Binding ResultText}" VerticalAlignment="Center"
                                    AutomationProperties.Name="再判定結果" />
                     </StackPanel>
                     <Button Classes="primary" Grid.Column="1" Content="この修正で適用に含める" Margin="8,0,0,0"
@@ -53,7 +77,7 @@
             </Border>
 
             <!-- 左: SEARCH部の編集 / 右: 実ファイル内容 -->
-            <Grid Grid.Row="2" ColumnDefinitions="*,3,*">
+            <Grid x:Name="EditArea" Grid.Row="2" ColumnDefinitions="*,3,*">
 
                 <DockPanel Grid.Column="0">
                     <TextBlock DockPanel.Dock="Top" Text="SEARCH部（編集可）" Margin="0,0,0,4"
