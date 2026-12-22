@@ -241,7 +241,9 @@ public class GraftPanelNarrowHeaderTests
     {
         using var h = await ParseAsync(1600, right: true);
         var rows = new List<bool>();
-        for (var width = 600; width <= 700; width++)
+        // 切り替わる幅はフォントで変わる（日本語フォントの無いCIのLinuxでは、600pxでもう1段だった）。
+        // そこで特定の幅を前提にせず、パネルの最小幅（420px）から十分に広い800pxまでを通して調べる。
+        for (var width = 420; width <= 800; width++)
         {
             PanelColumn(h).Width = new GridLength(width);
             Settle(h.Window!);
