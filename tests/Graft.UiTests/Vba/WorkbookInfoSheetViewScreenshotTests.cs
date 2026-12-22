@@ -177,14 +177,15 @@ public class WorkbookInfoSheetViewScreenshotTests : IDisposable
 
         await ShellHarness.ExecuteAsync(context.PreviewCommand).ConfigureAwait(true);
         window.SelectPreviewTab();
-        // タブを開くと組み立てが後から走る。所要時間は機械で変わる（CI では固定の150msで足りなかった）ので、
-        // シートの値の節まで送れる長さのプレビューが並ぶまで待つ。
+        // タブを開くと組み立てが後から走るので、並ぶまで待つ。欄は名前で指定する。「中身が表示欄の2倍を超える」
+        // で探すと、日本語フォントの無い CI は行が低く、条件に届かずに見つからなかった。
         ScrollViewer? scroller = null;
         await ShellHarness.WaitUntilAsync(() =>
         {
             window.UpdateLayout();
-            scroller = context.IsScanning ? null : window.GetVisualDescendants().OfType<ScrollViewer>()
-                .Where(s => s.Extent.Height > s.Viewport.Height * 2).OrderByDescending(s => s.Extent.Height).FirstOrDefault();
+            scroller = context.IsScanning ? null : window.GetVisualDescendants().OfType<ListBox>()
+                .Single(l => Avalonia.Automation.AutomationProperties.GetName(l) == "出力プレビュー")
+                .GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(v => v.Extent.Height > v.Viewport.Height);
             return scroller is not null;
         }, timeoutMs: 20000).ConfigureAwait(true);
         // シートの値の節まで、プレビューをスクロールする（先頭は前提・構成で、値の節は下にある）。
