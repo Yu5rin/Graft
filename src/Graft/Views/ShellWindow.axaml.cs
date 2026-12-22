@@ -56,6 +56,10 @@ public partial class ShellWindow : Window
     private const double SplitterWidth = 6;
     private const double MainColumnMinWidth = 320;
     private const double EditorColumnMinWidth = 200;
+    // 接ぎ木を右に置いて開いている間の、エディタ列の下限。200pxだと差分も直し画面も数文字しか見えないため、
+    // その間はサイドビュー（180pxまで）を先に縮めて本文の幅を残す。最小幅960pxで
+    // 48+180+6+290+6+420=950px となり収まる。
+    private const double EditorColumnMinWidthBesidePanel = 290;
 
     // 課題2: 「閉じたときの動作」設定。既定は"exit"（終了する）。StartupCoordinatorが
     // 起動時・設定変更時に設定する。設定は即時反映のため、ここは可変プロパティにする。
@@ -577,8 +581,8 @@ public partial class ShellWindow : Window
     /// 右端のパネルがはみ出す（幅960・既定の260pxと460pxで約20px）。縮める順は、まず残り幅を受け持つ
     /// エディタ（<see cref="EditorColumnMinWidth"/>まで）、次に接ぎ木パネル（<see cref="GraftPanelMinWidth"/>
     /// まで）、それでも足りなければサイドビュー（<see cref="SideViewMinWidth"/>まで）。最後の段は、
-    /// サイドビューを約280pxより広げたまま最小幅960pxで使うと必要になる。最小幅の合計は
-    /// 48+180+6+200+6+420=860pxで960pxに収まるので、定数は変えていない。
+    /// 右配置の接ぎ木を開いた最小幅960pxではサイドビューが最小になる。右配置の最小幅の合計は
+    /// 48+180+6+290+6+420=950pxで960pxに収まる。
     /// ここで縮めた値は記憶しないので、ウィンドウを広げれば利用者の幅に戻る。
     /// </summary>
     private void FitPaneWidths()
@@ -591,9 +595,11 @@ public partial class ShellWindow : Window
         // 右配置で展開中は、本体の列の下限をパネルの分まで引き上げる。サイドビューの境界を
         // ドラッグしても、パネルの居場所が無くなるところまでは広げられなくなる。
         var reserved = rightOpen
-            ? EditorColumnMinWidth + SplitterWidth + GraftPanelMinWidth
+            ? EditorColumnMinWidthBesidePanel + SplitterWidth + GraftPanelMinWidth
             : MainColumnMinWidth;
         BodyGrid.ColumnDefinitions[3].MinWidth = reserved;
+        this.GetControl<Grid>("EditorAreaGrid").ColumnDefinitions[0].MinWidth =
+            rightOpen ? EditorColumnMinWidthBesidePanel : EditorColumnMinWidth;
 
         var side = 0.0;
         var sideSplitter = 0.0;
@@ -608,7 +614,7 @@ public partial class ShellWindow : Window
 
         if (rightOpen)
         {
-            var available = total - SideBarWidth - side - sideSplitter - SplitterWidth - EditorColumnMinWidth;
+            var available = total - SideBarWidth - side - sideSplitter - SplitterWidth - EditorColumnMinWidthBesidePanel;
             var panel = Math.Clamp(available, GraftPanelMinWidth, Math.Max(GraftPanelMinWidth, _graftPanelWidth));
             _appliedGraftPanelWidth = panel;
             if (GraftPanelColumn.Width.Value != panel) GraftPanelColumn.Width = new GridLength(panel);

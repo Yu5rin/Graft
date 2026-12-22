@@ -64,6 +64,14 @@ public sealed class BlockItemViewModel : ObservableObject
     /// <summary>2行目: 変更説明。未指定時は操作種別から機械的に補う。</summary>
     public string DescriptionText => string.IsNullOrWhiteSpace(Plan.Description) ? OperationFallbackText : Plan.Description!;
 
+    /// <summary>
+    /// 一覧の2行目を出すかどうか。説明が無く、ただ「変更」としか言えないときは情報が無いので出さない。
+    /// </summary>
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Plan.Description) || Plan.Operation != EntryOperation.Modify;
+
+    /// <summary>追加・削除行数を出すかどうか。失敗したブロックは何も当てられず「+0 -0」になるので出さない。</summary>
+    public bool ShowsLineCounts => !IsError;
+
     private string OperationFallbackText => Plan.Operation switch
     {
         EntryOperation.Create => "新規作成",
@@ -128,7 +136,7 @@ public sealed class BlockItemViewModel : ObservableObject
             if (Plan.Issues.Count == 0) return Array.Empty<string>();
 
             var lines = Plan.Issues.Take(MaxIssueLines)
-                .Select(i => $"{i.ToDisplayText()}  対処: {i.Remedy}")
+                .Select(i => $"{i.ToAnswerDisplayText()}  対処: {i.Remedy}")
                 .ToList();
             if (Plan.Issues.Count > MaxIssueLines)
             {
@@ -169,7 +177,10 @@ public sealed class BlockItemViewModel : ObservableObject
     public string ToggleLabel => IsSelected ? "チェックを外す" : "チェックを付ける";
 
     /// <summary>読み上げ・アクセシビリティ用の行全体の説明（8.14）。</summary>
-    public string AutomationName => $"{PathText}、{DescriptionText}、{StatusText}、{AddedRemovedText}";
+    public string AutomationName => string.Join('、', new[]
+    {
+        PathText, HasDescription ? DescriptionText : null, StatusText, ShowsLineCounts ? AddedRemovedText : null,
+    }.Where(s => s is not null));
 
     /// <summary>Space キーによる適用可否の切り替え。失敗ブロックには効果がない。</summary>
     public void Toggle()

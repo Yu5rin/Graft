@@ -1,3 +1,4 @@
+using Avalonia.Headless;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -47,6 +48,17 @@ public class ToolbarLayoutTests
     {
         using var harness = await ShellHarness.CreateAsync(withWindow: true).ConfigureAwait(true);
         var window = harness.Window!;
+        // 結果への操作ボタンは解析結果があるときだけ出る（修正依頼文は失敗があるときだけ）ので、失敗を含むパッチを解析する。
+        File.WriteAllText(harness.ProjectPath("a.txt"), "one\ntwo\n");
+        await harness.RegisterProjectAsync().ConfigureAwait(true);
+        harness.Clipboard.Text = ShellHarness.BuildPatch("a.txt", "one", "ONE")
+            + ShellHarness.BuildPatch("a.txt", "無い行", "x");
+        await ShellHarness.ExecuteAsync(harness.Shell.Graft.PasteAndParseCommand).ConfigureAwait(true);
+        for (var i = 0; i < 3; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.CaptureRenderedFrame()?.Dispose();
+        }
 
         var commandBar = window.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "CommandBarGrid");
         var toolbarNames = commandBar.GetVisualDescendants().OfType<Button>()

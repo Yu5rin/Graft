@@ -67,7 +67,9 @@
                     </Panel>
                 </Button>
 
-                <TextBlock Text="接ぎ木" VerticalAlignment="Center" Margin="4,0,12,0"
+                <TextBlock Text="変更（接ぎ木）" VerticalAlignment="Center" Margin="4,0,12,0"
+                           views:HelpTip.Standard="接ぎ木は、AIの回答から取り出した変更を確かめて、ファイルへ書き込む欄です。"
+                           views:HelpTip.Detailed="AIの回答から取り出した変更の一覧です。内容を確かめ、チェックした変更だけを実際のファイルへ書き込みます。Graftではこの作業を「接ぎ木」と呼びます。"
                            FontSize="{DynamicResource PaneHeadingFontSize}"
                            FontWeight="{DynamicResource PaneHeadingFontWeight}"
                            Foreground="{DynamicResource TextSecondary}" />
@@ -83,6 +85,8 @@
                            Foreground="{DynamicResource TextSecondary}" />
 
                 <!--
+                    どれも解析結果があるときだけ出す（修正依頼文は失敗したブロックがあるときだけ）。以前は結果が無くても5つの無効ボタンが常に並んでいた
+                    （結果が無いときの入口は、本体の「貼り付けて解析」と上のツールバー）。
                     見出しの操作ボタンは、左から「修正を依頼 → 破棄 → キューへ追加 → 再チェック → 適用」。
                     解析結果に対する操作を、慎重な（取り返しやすい）ものから順に並べ、いちばん右の
                     「適用」だけを主ボタン（primary）にしている。以前は「適用」と「キューへ追加」が
@@ -91,7 +95,8 @@
                     押せないときのツールチップの理由（views:HelpTip.DisabledReason）は移した先でも保つ。
                 -->
                 <!-- 11章 失敗時の修正依頼: 失敗ブロックがある場合のみ有効になる。 -->
-                <Button Content="修正を依頼" Margin="4,0"
+                <Button Content="修正依頼文をコピー" Margin="4,0"
+                        IsVisible="{Binding HasFailedBlocks}"
                         Command="{Binding CopyRecoveryPromptCommand}"
                         views:HelpTip.DisabledReason="{Binding RecoveryDisabledReason}"
                         views:HelpTip.Standard="適用できなかったブロックについて、現在のファイルの内容を添えた修正依頼文をクリップボードへコピーします。AIへ再度質問するときに使います。失敗したブロックがあるときだけ有効になります。"
@@ -104,6 +109,7 @@
                     解析結果が無いときは無効化する（DiscardCommandのCanExecute参照）。
                 -->
                 <Button Classes="danger" Margin="4,0" Command="{Binding DiscardCommand}"
+                        IsVisible="{Binding HasAnalysisResult}"
                         views:HelpTip.DisabledReason="{Binding NeedAnalysisReason}"
                         views:HelpTip.Standard="解析した内容を捨てます。ファイルは変更されません。"
                         views:HelpTip.Detailed="接ぎ木パネルに表示されている解析結果（ブロック一覧・差分）を捨てて、パネルを空の状態に戻します。ここまでの操作はまだファイルへは一切書き込んでいないため、ファイルの内容には何も影響しません。押し間違えても、捨てた直後の数秒は画面下の「元に戻す」で戻せます。解析結果が無いときはこのボタンは押せません。"
@@ -117,6 +123,7 @@
 
                 <!-- 4.10: 分割パッチの受け取り。解析した変更をすぐ適用せず、キューへ溜める。 -->
                 <Button Content="キューへ追加" Margin="4,0"
+                        IsVisible="{Binding HasAnalysisResult}"
                         Command="{Binding AddCurrentPatchToQueueCommand}"
                         views:HelpTip.DisabledReason="{Binding NeedAnalysisReason}"
                         views:HelpTip.Standard="解析した変更をすぐ適用せず、順番待ち（キュー）に溜めます。AIが変更を数回に分けて出してきたときに使います。"
@@ -127,6 +134,7 @@
                      （以前の名前は「プレビュー」。適用前の確認画面・Markdownの表示も「プレビュー」と
                      呼んでいて、3つの意味が混ざっていたため、これだけ改名した）。 -->
                 <Button Margin="4,0" Command="{Binding PreviewCommand}"
+                        IsVisible="{Binding HasAnalysisResult}"
                         views:HelpTip.DisabledReason="{Binding NeedAnalysisReason}"
                         views:HelpTip.Standard="解析した変更が今のファイルに適用できるかを、書き込まずにもう一度調べ、各ブロックの結果と差分を最新にします。対象ファイルを編集した後に使います。"
                         views:HelpTip.Detailed="解析済みの変更が、今のファイルの中身に対して問題なく適用できるかどうかを、実際には書き込まずに調べ直します。エディタで対象ファイルを直接編集したあとにこのボタンを押すと、各ブロックの状態（適用可能・要確認・失敗）と差分表示が最新の内容に更新されます。"
@@ -140,6 +148,7 @@
 
                 <!-- F6ペイン巡回の最後の停留先（GraftPanel.axaml.cs: DiffHost）。 -->
                 <Button Classes="primary" x:Name="ApplyButtonElement" Margin="4,0,0,0"
+                        IsVisible="{Binding HasAnalysisResult}"
                         Command="{Binding ApplyCommand}"
                         views:HelpTip.DisabledReason="{Binding ApplyDisabledReason}"
                         views:HelpTip.Standard="チェックの付いた変更を実際のファイルへ書き込みます。書き込む前に自動でバックアップを取るので、履歴からいつでも取り消せます（Ctrl+Enter）。"
@@ -165,7 +174,25 @@
                 全ブロックを赤い失敗にしない（「修正を依頼」を押せるようにしない）ため、ブロック一覧とは
                 別の帯として置く。「適用」ボタンはこの間は押せない（MainViewModel.AlreadyApplied.cs）。
             -->
-            <Border Grid.Row="0" Background="{DynamicResource BgElevated}"
+            <StackPanel Grid.Row="0">
+            <!-- 直前の適用の結果。次の操作まで残す（ステータスバーの通知は6秒で消える）。 -->
+            <Border x:Name="AppliedSummaryBanner" Background="{DynamicResource BgElevated}"
+                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
+                    Padding="8,6" IsVisible="{Binding HasAppliedSummary}">
+                <WrapPanel>
+                    <views:IconGlyph Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,8,0"
+                                     Data="{DynamicResource IconCheckGeometry}" Stroke="{DynamicResource StateOk}" />
+                    <TextBlock Text="{Binding AppliedSummaryText}" VerticalAlignment="Center" Margin="0,0,12,0"
+                               TextWrapping="Wrap" AutomationProperties.Name="{Binding AppliedSummaryText}" />
+                    <Button Content="変更を見る" Margin="0,0,8,0"
+                            Command="{Binding DataContext.ShowAppliedRevisionCommand, ElementName=Root}"
+                            views:HelpTip.Standard="いま適用した内容の差分を、履歴で開きます。" />
+                    <Button Content="元に戻す" Command="{Binding UndoCommand}"
+                            AutomationProperties.Name="直前の適用を元に戻す"
+                            views:HelpTip.Standard="いま適用した内容を取り消して、適用前の状態へ戻します（取り消す前に確認します）。" />
+                </WrapPanel>
+            </Border>
+            <Border Background="{DynamicResource BgElevated}"
                     BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
                     Padding="8,6"
                     IsVisible="{Binding HasAlreadyAppliedNotice}">
@@ -180,6 +207,7 @@
                                AutomationProperties.Name="{Binding AlreadyAppliedNoticeText}" />
                 </StackPanel>
             </Border>
+            </StackPanel>
 
             <!-- 項目8: パネルヘッダー直下に用途が書かれていない空欄が1本あった（実機Xvfbで
                  確認済み）。他の検索欄と同じくWatermarkで用途を示す。 -->
@@ -276,7 +304,7 @@
                                 <StackPanel Grid.Column="2" ToolTip.Tip="{Binding PathText}">
                                     <TextBlock Text="{Binding PathText}" FontSize="{DynamicResource BodyFontSize}"
                                                TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding DescriptionText}"
+                                    <TextBlock Text="{Binding DescriptionText}" IsVisible="{Binding HasDescription}"
                                                FontSize="{DynamicResource CaptionFontSize}"
                                                Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
                                     <!--
@@ -307,6 +335,7 @@
                                 </StackPanel>
 
                                 <TextBlock Grid.Column="3" Text="{Binding AddedRemovedText}" VerticalAlignment="Top"
+                                           IsVisible="{Binding ShowsLineCounts}"
                                            Margin="4,0"
                                            FontSize="{DynamicResource CaptionFontSize}"
                                            Foreground="{DynamicResource TextSecondary}" />

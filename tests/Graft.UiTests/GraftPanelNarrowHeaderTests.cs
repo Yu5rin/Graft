@@ -30,13 +30,16 @@ public class GraftPanelNarrowHeaderTests
         "適用できるかを再チェック", "適用を実行",
     };
 
-    private static async Task<ShellHarness> ParseAsync(int width, bool right)
+    // failing=true は失敗ブロックを含むパッチ。「修正依頼文をコピー」も出て、見出しが最も幅を取る状態になる。
+    private static async Task<ShellHarness> ParseAsync(int width, bool right, bool failing = true)
     {
         var h = await ShellHarness.CreateAsync(withWindow: true).ConfigureAwait(true);
         Directory.CreateDirectory(h.ProjectPath("src"));
         await File.WriteAllTextAsync(h.ProjectPath("src/calc.py"), "def add(a, b):\n    return a + b\n").ConfigureAwait(true);
         await h.RegisterProjectAsync().ConfigureAwait(true);
-        await h.ParseAsync("src/calc.py", "    return a + b", "    return a - b").ConfigureAwait(true);
+        h.Clipboard.Text = ShellHarness.BuildPatch("src/calc.py", "    return a + b", "    return a - b")
+            + (failing ? ShellHarness.BuildPatch("src/calc.py", "存在しない行", "x") : string.Empty);
+        await ShellHarness.ExecuteAsync(h.Shell.Graft.PasteAndParseCommand).ConfigureAwait(true);
         h.Window!.Width = width == 0 ? h.Window.MinWidth : width;
         if (right) h.Shell.GraftPanelPlacement = GraftPanelPlacementKind.Right;
         h.Shell.IsGraftPanelOpen = true;
@@ -90,6 +93,13 @@ public class GraftPanelNarrowHeaderTests
         BoundsIn(panel, window).Right.Should().BeLessThanOrEqualTo(window.Bounds.Width + 0.5, "パネルはウィンドウに収まる");
         foreach (var name in Actions)
         {
+            if (!h.Shell.Graft.HasFailedBlocks && name == Actions[0])
+            {
+                ButtonNamed(h, name).IsVisible.Should().BeFalse("失敗が無ければ修正依頼文のボタンは出さない");
+                continue;
+            }
+
+            ButtonNamed(h, name).IsVisible.Should().BeTrue(name);
             var button = ButtonNamed(h, name);
             var bounds = BoundsIn(button, panel);
             bounds.Left.Should().BeGreaterThanOrEqualTo(0, name);
@@ -118,16 +128,26 @@ public class GraftPanelNarrowHeaderTests
     }
 
     [AvaloniaTheory(DisplayName = "幅の足りる下配置は、これまでどおり1段")]
-    [InlineData(960)]
-    [InlineData(1280)]
-    public async Task 広い下配置は1段(int width)
+    [InlineData(960, false)]
+    [InlineData(1280, false)]
+    [InlineData(1280, true)]
+    public async Task 広い下配置は1段(int width, bool failing)
     {
-        using var h = await ParseAsync(width, right: false);
+        using var h = await ParseAsync(width, right: false, failing);
 
         AssertEverythingReachable(h);
-        var tops = Actions.Select(n => BoundsIn(ButtonNamed(h, n), Panel(h)).Top).Distinct().ToList();
+        var tops = Actions.Where(n => ButtonNamed(h, n).IsVisible)
+            .Select(n => BoundsIn(ButtonNamed(h, n), Panel(h)).Top).Distinct().ToList();
         tops.Should().ContainSingle("全部が同じ段に並ぶ");
         BoundsIn(ButtonNamed(h, "接ぎ木パネルの開閉"), Panel(h)).Top.Should().Be(tops[0]);
+    }
+
+    [AvaloniaFact(DisplayName = "失敗がある幅960の下配置でも、ボタンは全部収まる")]
+    public async Task 失敗がある最小幅の下配置でも収まる()
+    {
+        using var h = await ParseAsync(960, right: false);
+
+        AssertEverythingReachable(h);
     }
 
     [AvaloniaFact(DisplayName = "サイドビューを広げた幅960でも、右配置のパネルと下配置の見出しが収まる")]
@@ -196,7 +216,9 @@ public class GraftPanelNarrowHeaderTests
     [AvaloniaFact(DisplayName = "幅が縮んでいる間に利用者がドラッグした幅は、新しい幅として記憶する")]
     public async Task 縮んでいる間のドラッグは記憶する()
     {
-        using var h = await ParseAsync(960, right: true);
+        // 右配置ではエディタの下限（290px）を残すので、960だとパネルは最小の420pxまで縮む。
+        // 縮みつつドラッグもできる幅（440px）になる1060で確かめる。
+        using var h = await ParseAsync(1060, right: true);
         var clamped = PanelColumn(h).Width.Value;
         clamped.Should().BeLessThan(460).And.BeGreaterThan(430);
 
@@ -217,7 +239,7 @@ public class GraftPanelNarrowHeaderTests
         {
             ButtonNamed(h, "接ぎ木パネルの開閉").Focus(NavigationMethod.Tab);
             var names = new List<string>();
-            for (var i = 0; i < 5; i++)
+            for (var i = 0; i < 6; i++)
             {
                 window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
                 Dispatcher.UIThread.RunJobs();
@@ -228,12 +250,11 @@ public class GraftPanelNarrowHeaderTests
         }
 
         const string Placement = "接ぎ木パネルの配置切り替え（下／右）";
-        // 「修正を依頼」は失敗が無いと無効なので、Tabでは止まらない。
-        Walk().Should().Equal(Placement, Actions[4], Actions[1], Actions[2], Actions[3]);
+        Walk().Should().Equal(Placement, Actions[4], Actions[0], Actions[1], Actions[2], Actions[3]);
 
         h.Shell.ToggleGraftPanelPlacementCommand.Execute(null);
         Settle(window);
-        Walk().Should().Equal(Placement, Actions[1], Actions[2], Actions[3], Actions[4]);
+        Walk().Should().Equal(Placement, Actions[0], Actions[1], Actions[2], Actions[3], Actions[4]);
     }
 
     [AvaloniaFact(DisplayName = "境目の前後の幅を1pxずつ変えても、ボタンは収まり、1段と2段は1回だけ切り替わる")]
@@ -242,8 +263,8 @@ public class GraftPanelNarrowHeaderTests
         using var h = await ParseAsync(1600, right: true);
         var rows = new List<bool>();
         // 切り替わる幅はフォントで変わる（日本語フォントの無いCIのLinuxでは、600pxでもう1段だった）。
-        // そこで特定の幅を前提にせず、パネルの最小幅（420px）から十分に広い800pxまでを通して調べる。
-        for (var width = 420; width <= 800; width++)
+        // そこで特定の幅を前提にせず、パネルの最小幅（420px）から十分に広い900pxまでを通して調べる。
+        for (var width = 420; width <= 900; width++)
         {
             PanelColumn(h).Width = new GridLength(width);
             Settle(h.Window!);

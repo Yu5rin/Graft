@@ -134,7 +134,7 @@ public sealed partial class ShellViewModel
             new("再チェック（適用できるかをもう一度調べる）", Graft.PreviewCommand, null, Gesture("Recheck"), PaletteCategories.Receive),
             new("キューへ追加", Graft.AddCurrentPatchToQueueCommand, null, Gesture("AddToQueue"), PaletteCategories.Receive),
             new("キューを開く", Graft.OpenQueueCommand, null, Gesture("OpenQueue"), PaletteCategories.Receive),
-            new("修正を依頼（失敗した変更の修正依頼文をコピー）", Graft.CopyRecoveryPromptCommand, null, Gesture("CopyRecoveryPrompt"), PaletteCategories.Receive),
+            new("修正依頼文をコピー（失敗した変更）", Graft.CopyRecoveryPromptCommand, null, Gesture("CopyRecoveryPrompt"), PaletteCategories.Receive),
             new("解析結果を破棄", Graft.DiscardCommand, null, Gesture("Discard"), PaletteCategories.Receive),
             new("クリップボード監視を一時停止／再開", ToggleClipboardWatchPauseCommand, null, Gesture("ToggleClipboardWatch"), PaletteCategories.Receive),
 

@@ -39,6 +39,7 @@ public sealed partial class MainViewModel
     /// </summary>
     private void DiscardByUser()
     {
+        ClearAppliedSummary();
         var snapshot = new DiscardSnapshot(
             ProjectPane.SelectedItem?.Project.Id,
             _currentPatch,

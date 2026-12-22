@@ -24,7 +24,8 @@ public sealed partial class ShellViewModel
     private void InitializeAppliedChangeNavigation()
     {
         ShowAppliedRevisionCommand = new RelayCommand(
-            ShowAppliedRevision, () => Graft.HasApplyUndoNotice && Graft.LastAppliedRevision is not null);
+            ShowAppliedRevision,
+            () => (Graft.HasApplyUndoNotice || Graft.HasAppliedSummary) && Graft.LastAppliedRevision is not null);
     }
 
     private void ShowAppliedRevision()

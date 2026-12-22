@@ -9,13 +9,17 @@ namespace Graft.ViewModels;
 /// </summary>
 public sealed class FileLineViewModel
 {
-    public FileLineViewModel(int lineNumber, string text, IReadOnlyList<SyntaxToken> tokens)
+    public FileLineViewModel(int lineNumber, string text, IReadOnlyList<SyntaxToken> tokens, bool isNearest = false)
     {
+        IsNearest = isNearest;
         LineNumberText = lineNumber.ToString();
         Text = text;
         Tokens = tokens;
-        AutomationName = $"{lineNumber}行目: {text}";
+        AutomationName = isNearest ? $"{lineNumber}行目（似た箇所）: {text}" : $"{lineNumber}行目: {text}";
     }
+
+    /// <summary>SEARCH部に最も似た箇所の行かどうか（色と左端の線で示す）。</summary>
+    public bool IsNearest { get; }
 
     public string LineNumberText { get; }
     public string Text { get; }
@@ -83,12 +87,47 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
         _matchEngine = new MatchEngine(matchOptions);
         _searchText = originalPair.SearchText;
 
-        FileLines = BuildFileLines(filePath, fileText, syntaxEnabled);
-
         _debounceTimer = ui.CreateTimer(TimeSpan.FromMilliseconds(DebounceMs), OnDebounceTick);
 
         RunMatch();
+
+        // 見つからなかった（E101）ときだけ、似た箇所を探す。複数箇所に当たる失敗（E102）に
+        // 「ここに合わせる」を出しても、複数に当たるままで直らない。
+        var lines = TextNormalizer.SplitLines(fileText);
+        var nearest = !IsMatchSuccessful && ResultSummary.EndsWith($"[{ErrorCode.E101}]", StringComparison.Ordinal)
+            ? NearestLinesFinder.Find(lines, TextNormalizer.SplitLines(originalPair.SearchText))
+            : null;
+        if (nearest is { } range)
+        {
+            NearestStartIndex = range.Start;
+            NearestLineCount = range.Count;
+            _nearestText = string.Join("\n", lines.Skip(range.Start).Take(range.Count));
+        }
+
+        FileLines = BuildFileLines(filePath, lines, syntaxEnabled, nearest);
+        UseNearestCommand = new RelayCommand(() => SearchText = _nearestText!, () => _nearestText is not null);
     }
+
+    private readonly string? _nearestText;
+
+    /// <summary>似た箇所の先頭行（0始まり）。無ければ -1。</summary>
+    public int NearestStartIndex { get; } = -1;
+
+    /// <summary>似た箇所の行数。無ければ 0。</summary>
+    public int NearestLineCount { get; }
+
+    /// <summary>似た箇所があるかどうか。</summary>
+    public bool HasNearest => NearestStartIndex >= 0;
+
+    /// <summary>右の欄の見出し。似た箇所があれば、その行番号を添える。</summary>
+    public string FileContentCaption => !HasNearest
+        ? "実際のファイル内容"
+        : NearestLineCount == 1
+            ? $"実際のファイル内容（似た箇所: {NearestStartIndex + 1}行目）"
+            : $"実際のファイル内容（似た箇所: {NearestStartIndex + 1}〜{NearestStartIndex + NearestLineCount}行目）";
+
+    /// <summary>「ここに合わせる」。似た箇所の行で変更前のコード欄を置き換える（適用はまだしない）。</summary>
+    public ICommand UseNearestCommand { get; }
 
     /// <summary>対象ファイルのプロジェクト相対パス。</summary>
     public string FilePath { get; }
@@ -243,9 +282,9 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
         }
     }
 
-    // ResultSummary は「E101 …」のようにコードで始まる（GraftIssue.ToDisplayText）。
+    // ResultSummary は「… [E101]」のようにコードで終わる（GraftIssue.ToAnswerDisplayText）。
     private string DescribeListedFailure()
-        => $"{ResultSummary.Split(' ', 2)[0]}: SEARCH部を書き換えると、ここに再判定の結果を表示します";
+        => $"下の「変更前のコード」を直すと、ここに再判定の結果を表示します {ResultSummary[ResultSummary.LastIndexOf('[')..]}";
 
     private void ApplySuccess(MatchStage stage, int matchCount)
     {
@@ -259,7 +298,7 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
     {
         IsMatchSuccessful = false;
         ResultStage = MatchStage.Failed;
-        ResultSummary = result.Issues.Count > 0 ? result.Issues[0].ToDisplayText() : "一致しませんでした";
+        ResultSummary = result.Issues.Count > 0 ? result.Issues[0].ToAnswerDisplayText() : "一致しませんでした";
     }
 
     private static string DescribeStage(MatchStage stage) => stage switch
@@ -275,9 +314,9 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
     // 右ペイン（実ファイル内容）は独立してシンタックススキャンする。ファイル全体を対象に
     // するDiffViewModel側のスキャンとは責務が分かれており（このパネルはブロック単体の
     // インライン編集専用のため）、多少のスキャン重複は許容する。
-    private static IReadOnlyList<FileLineViewModel> BuildFileLines(string filePath, string fileText, bool syntaxEnabled)
+    private static IReadOnlyList<FileLineViewModel> BuildFileLines(
+        string filePath, IReadOnlyList<string> lines, bool syntaxEnabled, (int Start, int Count)? nearest)
     {
-        var lines = TextNormalizer.SplitLines(fileText);
         var rule = syntaxEnabled ? SyntaxLexer.RuleForExtension(System.IO.Path.GetExtension(filePath)) : null;
         SyntaxLexer? lexer = null;
         if (rule is not null)
@@ -290,7 +329,8 @@ public sealed class InlineEditViewModel : ObservableObject, IDisposable
         for (var i = 0; i < lines.Count; i++)
         {
             var tokens = lexer?.TokenizeLine(i, lines[i]) ?? Array.Empty<SyntaxToken>();
-            result.Add(new FileLineViewModel(i + 1, lines[i], tokens));
+            var isNearest = nearest is { } n && i >= n.Start && i < n.Start + n.Count;
+            result.Add(new FileLineViewModel(i + 1, lines[i], tokens, isNearest));
         }
         return result;
     }

@@ -79,6 +79,10 @@ public class HookScenarioTests : IDisposable
         var content = await File.ReadAllTextAsync(targetPath).ConfigureAwait(true);
         content.Should().Contain("2行目\n", "フック失敗により適用前の内容へロールバックされているはず");
         content.Should().NotContain("2行目（変更後）", "ロールバック後は変更後の内容が残っていてはならない");
+
+        // 巻き戻した適用を「適用しました」とは出さない（パネルの表示も下の通知も）。
+        shell.Graft.HasAppliedSummary.Should().BeFalse();
+        shell.Graft.HasApplyUndoNotice.Should().BeFalse();
         window.CaptureRenderedFrame().Should().NotBeNull();
     }
 

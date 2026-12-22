@@ -30,6 +30,9 @@ public sealed class DiffCellViewModel
     /// <summary>変更後の行番号表示。存在しない場合は空文字。</summary>
     public string NewLineText { get; }
 
+    /// <summary>新旧どちらかの行番号（新を優先）。狭い幅で行番号を1列にまとめるときに使う。</summary>
+    public string AnyLineText => NewLineText.Length > 0 ? NewLineText : OldLineText;
+
     /// <summary>行の内容。</summary>
     public string Text { get; }
 

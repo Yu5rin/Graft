@@ -150,15 +150,15 @@ public sealed partial class MainViewModel
 
         Logger?.Info("inline-edit",
             adopted is { Plan.CanApply: true }
-                ? $"SEARCH部を差し替えて適用可能になりました（{block.Path}・{original.SourceLine}行目のペア）"
-                : $"SEARCH部を差し替えましたが、まだ適用できません（{block.Path}・{original.SourceLine}行目のペア）",
+                ? $"SEARCH部を差し替えて適用可能になりました（{block.Path}・AIの回答の{original.SourceLine}行目のペア）"
+                : $"SEARCH部を差し替えましたが、まだ適用できません（{block.Path}・AIの回答の{original.SourceLine}行目のペア）",
             targetPath: block.Path);
 
         if (adopted is { Plan.CanApply: false } stillFailed)
         {
             // 編集画面では一致していたのに、実際のドライランでは別の理由（インデント補正の安全検査E217、
             // 上限・権限など）で通らなかった場合。画面が変わっただけでは何が起きたか分からないので、理由を伝える。
-            var reason = stillFailed.Plan.Issues.FirstOrDefault()?.ToDisplayText() ?? "理由は不明です";
+            var reason = stillFailed.Plan.Issues.FirstOrDefault()?.ToAnswerDisplayText() ?? "理由は不明です";
             await _dialogs.ShowMessageAsync("まだ適用できません",
                 $"書き換えたSEARCH部で再判定しましたが、このブロックは適用できませんでした。{Environment.NewLine}{reason}")
                 .ConfigureAwait(true);
