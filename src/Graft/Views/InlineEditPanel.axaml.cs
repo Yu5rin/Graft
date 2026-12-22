@@ -24,6 +24,9 @@ public partial class InlineEditPanel : UserControl
         SizeChanged += (_, _) => ApplyWidth();
         DataContextChanged += (_, _) => ScrollToNearest();
         AttachedToVisualTree += (_, _) => ScrollToNearest();
+        // 接ぎ木パネルの開閉やウィンドウの大きさの変更で欄の高さが変わると、送った位置のままでは
+        // 似た箇所が画面の外に残る。欄の大きさが決まるたびに送り直す。
+        FileList.SizeChanged += (_, _) => ScrollToNearest();
     }
 
     /// <summary>重ならずに表示できる最小の高さ。これより低い器ではスクロールする。</summary>

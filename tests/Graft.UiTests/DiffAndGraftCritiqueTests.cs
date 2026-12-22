@@ -91,6 +91,29 @@ public class DiffAndGraftCritiqueTests
         }
     }
 
+    [AvaloniaFact(DisplayName = "F7: 窓を低くして欄の高さが変わっても、似た箇所は見えたまま")]
+    public async Task 欄を縮めても似た箇所が見える()
+    {
+        var source = string.Concat(Enumerable.Range(1, 60).Select(i => $"v{i} = {i}\n")) + "total = a + 10\n";
+        using var h = await CreateAsync(1280, 900, right: false, Mismatch).ConfigureAwait(true);
+        await File.WriteAllTextAsync(h.ProjectPath("a.py"), source).ConfigureAwait(true);
+        await ShellHarness.ExecuteAsync(h.Shell.Graft.PasteAndParseCommand).ConfigureAwait(true);
+        await SettleAsync(h).ConfigureAwait(true);
+
+        foreach (var height in new[] { 900, 600, 800 })
+        {
+            h.Window!.Height = height;
+            await SettleAsync(h).ConfigureAwait(true);
+            var list = Find<InlineEditPanel>(h.Window!).GetControl<ListBox>("FileList");
+            var nearest = list.GetVisualDescendants().OfType<ListBoxItem>()
+                .SingleOrDefault(i => i.DataContext is FileLineViewModel { IsNearest: true });
+            nearest.Should().NotBeNull($"高さ{height}で似た行が並んでいる");
+            var bounds = BoundsIn(nearest!, list);
+            bounds.Top.Should().BeGreaterThanOrEqualTo(-1, $"高さ{height}");
+            bounds.Bottom.Should().BeLessThanOrEqualTo(list.Bounds.Height + 1, $"高さ{height}");
+        }
+    }
+
     [AvaloniaFact(DisplayName = "F2: 狭い差分は並列の設定を変えずに統合表示にし、広げると並列へ戻る")]
     public async Task 狭い差分は統合表示()
     {
