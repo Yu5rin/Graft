@@ -435,12 +435,12 @@
             -->
             <Grid Grid.Column="3" x:Name="EditorAreaGrid">
                 <!-- エディタ行（[0]）のMinHeightは常時固定で構わない（折りたたみ対象ではないため）。
-                     接ぎ木パネル行（[2]）のMinHeightは列1と同じ理由で折りたたみ（ヘッダーのみ32px）と
+                     接ぎ木パネル行（[2]）のMinHeightは列1と同じ理由で折りたたみ（ヘッダーの実寸だけ）と
                      喧嘩するため、ShellWindow.axaml.cs（ApplyGraftPanelState）が動的に付け外す。 -->
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" MinHeight="120" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="32" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <!-- 列側は右配置のときだけ使う。既定（下配置）は[1][2]とも幅0にたたみ、
                      エディタ列（[0]）だけがGridの全幅を占める。エディタ列のMinWidthは、

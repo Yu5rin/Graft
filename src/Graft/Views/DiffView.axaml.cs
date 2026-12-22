@@ -145,8 +145,9 @@ public partial class DiffView : UserControl
         }
     }
 
-    // 行番号2列（40px×2）＋左端バー（3px）＋本文の左余白（8px）。DiffView.axaml の CellTemplate と合わせること。
-    private const double CellFixedWidthWithNumbers = 40 + 40 + 3 + 8;
+    // 行番号（40px。統合表示は旧・新の2列、並列表示は片側1列）＋左端バー（3px）＋本文の左余白（8px）。
+    // DiffView.axaml の CellTemplate と合わせること。
+    private const double LineNumberWidth = 40;
     private const double CellFixedWidthWithoutNumbers = 3 + 8;
 
     /// <summary>
@@ -164,7 +165,8 @@ public partial class DiffView : UserControl
         }
 
         var columns = vm.IsSideBySide ? 2 : 1;
-        var fixedWidth = vm.ShowLineNumbers ? CellFixedWidthWithNumbers : CellFixedWidthWithoutNumbers;
+        var numberColumns = !vm.ShowLineNumbers ? 0 : vm.IsSideBySide ? 1 : 2;
+        var fixedWidth = numberColumns * LineNumberWidth + CellFixedWidthWithoutNumbers;
         var viewport = Math.Max(0, Bounds.Width / columns - fixedWidth);
         var contentWidth = vm.MaxLineCells * MeasureCellWidth(vm.CodeFontSize) + 16;
         var max = vm.WordWrap ? 0 : Math.Max(0, contentWidth - viewport);

@@ -177,12 +177,12 @@ public class ShellWindowSplitterTests : IDisposable
         var splitter = window.GetControl<GridSplitter>("GraftSplitter");
         var from = splitter.TranslatePoint(new Point(200, splitter.Bounds.Height / 2), window) ?? default;
 
-        // ウィンドウ外まで大きく下へドラッグしても、ヘッダーだけの折りたたみ高さ（32px）まで
+        // ウィンドウ外まで大きく下へドラッグしても、ヘッダーだけの折りたたみ高さ（約36px）まで
         // 潰れることはない（ドラッグの下限とヘッダー折りたたみは別の仕組みのため）。
         Drag(window, from, new Point(from.X, 2000));
 
         // ShellWindow.GraftPanelMinHeight（内部定数、120px）と一致させている。
-        graftRow.ActualHeight.Should().Be(120, "ヘッダーだけの折りたたみ（32px）とは別に、ドラッグでの下限が効く必要がある");
+        graftRow.ActualHeight.Should().Be(120, "ヘッダーだけの折りたたみ（約36px）とは別に、ドラッグでの下限が効く必要がある");
     }
 
     [AvaloniaFact(DisplayName = "サイドビューを折りたたむとドラッグの下限に関わらず幅0まで畳める")]

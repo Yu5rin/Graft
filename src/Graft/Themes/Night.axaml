@@ -131,6 +131,12 @@
 
     <Color x:Key="StateErrorColor">#DF9090</Color>
     <SolidColorBrush x:Key="StateError" Color="{StaticResource StateErrorColor}" />
+    <!-- 一覧の行に出すエラー文の色。小さい文字なので、通常・選択中・hover のどの行の背景でも
+         4.5:1（WCAG AA）以上にする。StateError は選択行 3.8:1・hover 3.9:1。
+         この値の実測: BgSurface / BgSelected / BgHover = 5.6 / 4.6 / 4.7。
+         アイコンや枠、破棄ボタン（DangerFg）の赤は変えないため、別のリソースにしている。 -->
+    <Color x:Key="StateErrorTextColor">#E5A6A6</Color>
+    <SolidColorBrush x:Key="StateErrorText" Color="{StaticResource StateErrorTextColor}" />
 
     <!-- diff.add.barと同値で定義する（v2.0のWPF版由来の既存Dark/Lightの規則を踏襲）。 -->
     <Color x:Key="StateOkColor">#9FBF8F</Color>

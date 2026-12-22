@@ -313,12 +313,12 @@ public class GraftPanelPlacementTests : IDisposable
 
     // ===================== 折りたたみとの両立 =====================
 
-    [AvaloniaFact(DisplayName = "右配置での折りたたみは下配置と同じ32pxのヘッダー帯を下部に表示し、展開すると右配置へ戻る")]
+    [AvaloniaFact(DisplayName = "右配置での折りたたみは下配置と同じ36pxのヘッダー帯を下部に表示し、展開すると右配置へ戻る")]
     public void 右配置での折りたたみはヘッダー帯を下部に表示する()
     {
         // 利用者からの指摘2対応: 右配置で折りたたむと幅0まで完全に消えて掴む対象を失い、
         // Ctrl+Jか配置切替ボタンの存在を知らないと二度と展開できなかった。下配置の折りたたみと
-        // 同じ32pxのヘッダー帯を画面下部に表示し、配置の設定値（Right）自体は保持したまま、
+        // 同じ36pxのヘッダー帯を画面下部に表示し、配置の設定値（Right）自体は保持したまま、
         // 展開すると右配置へ戻ることを確認する。
         var shell = BuildShell();
         var window = _windows.Track(new ShellWindow(shell) { Width = 1280, Height = 800 });
@@ -341,11 +341,11 @@ public class GraftPanelPlacementTests : IDisposable
         shell.GraftPanelPlacement.Should().Be(GraftPanelPlacementKind.Right, "折りたたんでも配置の設定値（右）は保持する必要がある");
         shell.IsGraftPanelPlacementRight.Should().BeTrue();
 
-        // 見た目は下配置の折りたたみと同じ（列は幅0、パネルは行2・列0、行の高さは32pxのヘッダーのみ）。
+        // 見た目は下配置の折りたたみと同じ（列は幅0、パネルは行2・列0、行の高さは36pxのヘッダーのみ）。
         graftColumn.ActualWidth.Should().Be(0, "折りたたみ中は列側の幅を占有しない");
         Grid.GetRow(graftPanel).Should().Be(2, "折りたたみ中は下配置と同じ行へ一時的に移す");
         Grid.GetColumn(graftPanel).Should().Be(0);
-        editorGrid.RowDefinitions[2].ActualHeight.Should().Be(32, "折りたたみ中は下配置と同じ32pxのヘッダー帯を下部に表示する必要がある");
+        editorGrid.RowDefinitions[2].ActualHeight.Should().Be(36, "折りたたみ中は下配置と同じ36pxのヘッダー帯を下部に表示する必要がある");
         window.GetControl<GridSplitter>("GraftSplitterRight").IsVisible.Should().BeFalse("折りたたみ中は右配置用の垂直スプリッタも隠す");
 
         shell.IsGraftPanelOpen = true;
@@ -405,7 +405,7 @@ public class GraftPanelPlacementTests : IDisposable
         // 完了条件3・実機確認6対応: 「右配置かつ折りたたみ」で終了した場合、再起動直後は
         // 開閉状態（IsGraftPanelOpen）自体はlayout.jsonへ保存されない値のため既定の折りたたみで
         // 始まるが、配置（GraftPanelPlacement=Right）はlayout.jsonから復元されるため、
-        // 起動直後から下部に32pxのヘッダー帯が表示され、展開すると右配置へ戻ることを確認する。
+        // 起動直後から下部に36pxのヘッダー帯が表示され、展開すると右配置へ戻ることを確認する。
         var shell1 = BuildShell();
         var window1 = _windows.Track(new ShellWindow(shell1) { Width = 1280, Height = 800 });
         window1.Show();
@@ -430,10 +430,10 @@ public class GraftPanelPlacementTests : IDisposable
         var editorGrid2 = window2.GetControl<Grid>("EditorAreaGrid");
         var graftPanel2 = window2.GetControl<GraftPanel>("GraftPanelControl");
 
-        // 復元直後（右配置・折りたたみ）は下部に32pxのヘッダー帯として表示される。
+        // 復元直後（右配置・折りたたみ）は下部に36pxのヘッダー帯として表示される。
         Grid.GetRow(graftPanel2).Should().Be(2);
         Grid.GetColumn(graftPanel2).Should().Be(0);
-        editorGrid2.RowDefinitions[2].ActualHeight.Should().Be(32, "復元直後も右配置の折りたたみは下部の32pxヘッダー帯になる必要がある");
+        editorGrid2.RowDefinitions[2].ActualHeight.Should().Be(36, "復元直後も右配置の折りたたみは下部の36pxヘッダー帯になる必要がある");
         editorGrid2.ColumnDefinitions[2].ActualWidth.Should().Be(0);
 
         shell2.IsGraftPanelOpen = true;
