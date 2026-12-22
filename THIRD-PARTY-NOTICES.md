@@ -51,3 +51,17 @@ Microsoft による承認・後援を受けたものではない。Graft がこ�
 同じ通知の Patents 項は、文書が特許のライセンスを与えないこと、文書によっては Microsoft Open Specifications Promise
 または Microsoft Community Promise の対象になりうることを述べている。扱いは原文（各文書の Patents 項と [MS-DEVCENTLP]）を
 参照のこと。このファイルは、特許について何らかの判断を示すものではない。
+
+## Impeccable（開発用のデザイン支援スキル）
+
+画面のデザインを見直すときに Claude Code から使うスキルを、`.claude/skills/impeccable` と `.claude/agents` に置いている。
+開発のときだけ使うもので、**Graft の実行ファイルと配布の書庫には入らない。**
+
+| 対象 | 出典 | 版 | ライセンス |
+|---|---|---|---|
+| `.claude/skills/impeccable`・`.claude/agents/impeccable-*.md` | <https://github.com/pbakaus/impeccable>（npm の `impeccable`） | 4.13.20 | Apache License 2.0（[全文](./.claude/skills/impeccable/LICENSE)） |
+| `.claude/skills/impeccable/scripts/modern-screenshot.umd.js` | npm の `modern-screenshot`（Impeccable に同梱） | 同梱元に記載なし | MIT License（[全文](./.claude/skills/impeccable/LICENSE.modern-screenshot)） |
+
+- `npx impeccable install --providers=claude --project --no-hooks` で入れたままで、中身は変えていない。
+  足したのは、同梱されていなかった上の 2 つのライセンスの全文だけである。
+- ファイルの編集のたびに自動でチェックを走らせる設定（hooks）は入れていない。
