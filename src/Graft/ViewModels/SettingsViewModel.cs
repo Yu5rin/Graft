@@ -127,6 +127,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _selectedMonospaceFontFamily = string.Empty;
     private bool _exportSettingsOnly = true;
     private string _jsonText = string.Empty;
+    private string _savedJsonText = string.Empty; // 保存されている内容を JSON にしたもの
     private string? _jsonParseError;
     private bool _isBusy;
     private string? _statusMessage;
@@ -627,7 +628,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool ExportSettingsOnly { get => _exportSettingsOnly; set => SetProperty(ref _exportSettingsOnly, value); }
 
     /// <summary>settings.json のjson直接編集タブの内容。</summary>
-    public string JsonText { get => _jsonText; set => SetProperty(ref _jsonText, value); }
+    public string JsonText
+    {
+        get => _jsonText;
+        set
+        {
+            if (SetProperty(ref _jsonText, value ?? string.Empty)) OnPropertyChanged(nameof(IsJsonDirty));
+        }
+    }
+
+    /// <summary>JSON の欄に、保存していない書き換えがあるか。</summary>
+    public bool IsJsonDirty => NormalizeNewLines(_jsonText) != NormalizeNewLines(_savedJsonText);
+
+    private static string NormalizeNewLines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     /// <summary>8.8: json直接編集タブの構文エラー表示。エラーが無ければ null。</summary>
     public string? JsonParseError { get => _jsonParseError; private set => SetProperty(ref _jsonParseError, value); }
@@ -853,7 +866,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             // LoadAsyncで読み直す必要はない。そのままGraftResult.Okで包み、明示保存
             // （SaveJsonAsync）と同じApplyLoadedResultAsyncへ渡して、_settings・
             // ValidationIssues・JsonText（JSONタブへの反映）・Templatesへの反映を1本化する。
-            await ApplyLoadedResultAsync(GraftResult<Settings>.Ok(candidate)).ConfigureAwait(true);
+            await ApplyLoadedResultAsync(GraftResult<Settings>.Ok(candidate), keepJsonEdit: true).ConfigureAwait(true);
         }).ConfigureAwait(true);
 
         // 見た目の整備: 設定画面を開いただけで「設定を保存しました。」と出る問題への対処。
@@ -986,11 +999,22 @@ public sealed partial class SettingsViewModel : ObservableObject
         StatusMessage = "設定を既定値に戻しました。";
     }
 
-    private async Task ApplyLoadedResultAsync(GraftResult<Settings> result)
+    /// <param name="keepJsonEdit">
+    /// true なら、JSON の欄の打ちかけを残す。他のタブの自動保存のたびに欄を作り直すと、書きかけの
+    /// JSON が確認なしに消えるため。読み込み・インポートなど、利用者が全体の置き換えを選んだ操作は false。
+    /// </param>
+    private async Task ApplyLoadedResultAsync(GraftResult<Settings> result, bool keepJsonEdit = false)
     {
         _settings = result.Value;
         PopulateEditableFields(_settings);
-        JsonText = JsonSerializer.Serialize(_settings, JsonFileStore.DefaultOptions);
+        var keep = keepJsonEdit && IsJsonDirty;
+        _savedJsonText = JsonSerializer.Serialize(_settings, JsonFileStore.DefaultOptions);
+        if (!keep)
+        {
+            JsonText = _savedJsonText;
+            JsonParseError = null;
+        }
+        OnPropertyChanged(nameof(IsJsonDirty));
         ValidationIssues.Clear();
         foreach (var issue in result.Issues)
         {

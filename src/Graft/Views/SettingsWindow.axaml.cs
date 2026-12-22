@@ -1,7 +1,9 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Graft.Infra;
 using Graft.ViewModels;
 
@@ -11,15 +13,14 @@ namespace Graft.Views;
 /// 設定画面（仕様書14章）。DataContextには<see cref="SettingsViewModel"/>を受け取る。
 /// v2.0のWPF版からの移植（19章 L3）。
 ///
-/// 即時反映方式への移行に伴い、「閉じる」ボタン・Escapeキー・ウィンドウの×
-/// （<see cref="Window.Closing"/>）の3経路が共有していた「未保存の変更を確認する」処理は
-/// 撤去した。即時反映方式では変更のたびに（デバウンスを挟みつつ）保存されるため、
-/// 「未保存の変更」という状態自体が存在しない。3経路とも、保留中の自動保存があれば
-/// <see cref="SettingsViewModel.FlushPendingSaveAsync"/>で待たずに確定させてから、
-/// 確認なしでそのままウィンドウを閉じる。<see cref="Window.Closing"/>は同期イベントで
+/// 「閉じる」ボタン・Escapeキー・ウィンドウの×（<see cref="Window.Closing"/>）の3経路は同じ入口を通る。
+/// 打っている最中の欄を確定し、保留中の自動保存があれば
+/// <see cref="SettingsViewModel.FlushPendingSaveAsync"/>で待たずに書き、そのうえで
+/// 保存していない内容（実行するコマンド・settings.json の直接編集・保存できないテンプレートや観点）が
+/// あるときだけ確認する（<see cref="SettingsViewModel.ConfirmCloseAsync"/>）。何も無ければ確認なしで閉じる。
+/// <see cref="Window.Closing"/>は同期イベントで
 /// 非同期の確定処理を待てないため、一旦<c>e.Cancel = true</c>で止め、確定が済んでから
-/// <see cref="_closeApproved"/>を立てて改めて<see cref="Close()"/>を呼び直す構造は維持する
-/// （3経路が同じ入口を通ることの検証価値は保存確認の有無に関わらず残るため）。
+/// <see cref="_closeApproved"/>を立てて改めて<see cref="Close()"/>を呼び直す。
 /// </summary>
 public partial class SettingsWindow : Window
 {
@@ -28,6 +29,9 @@ public partial class SettingsWindow : Window
 
     // 左の一覧の検索。テンプレートが適用されるまでは無い。
     private TextBox? _searchBox;
+
+    // 確認を出している間に Escape や × がもう一度来ても、確認を重ねない。
+    private bool _closing;
 
     /// <summary>headlessテスト・デザイナ用の引数なしコンストラクタ。</summary>
     public SettingsWindow()
@@ -124,19 +128,54 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// 閉じるボタン・Escape・×の共通入口。保留中の自動保存（デバウンス待ち）があれば
-    /// 待たずに確定させてから、実際にウィンドウを閉じる。
+    /// 待たずに確定させ、保存していない内容の確認が済んでから、実際にウィンドウを閉じる。
     /// </summary>
     private async Task CloseAsync()
     {
-        if (_closeApproved) return; // 二重に呼ばれても再入しない
-
-        if (DataContext is SettingsViewModel viewModel)
+        if (_closeApproved || _closing) return; // 二重に呼ばれても再入しない
+        _closing = true;
+        try
         {
-            await SafeHandler.RunAsync(
-                "設定を閉じる", () => viewModel.FlushPendingSaveAsync()).ConfigureAwait(true);
-        }
+            if (DataContext is SettingsViewModel viewModel)
+            {
+                // フォーカスを外したときに確定する欄（数値の欄など）は、欄に残ったまま閉じると
+                // 値が届かないので、先に外す。
+                FocusManager?.ClearFocus();
 
-        _closeApproved = true;
-        Close();
+                var canClose = false;
+                await SafeHandler.RunAsync("設定を閉じる", async () =>
+                {
+                    await viewModel.FlushPendingSaveAsync().ConfigureAwait(true);
+                    var blocker = await viewModel.ConfirmCloseAsync().ConfigureAwait(true);
+                    if (blocker is { } area) ShowTab(area);
+                    // 確認の「保存する」で設定が変わることがあるので、もう一度確定させる。
+                    else await viewModel.FlushPendingSaveAsync().ConfigureAwait(true);
+                    canClose = blocker is null;
+                }).ConfigureAwait(true);
+                if (!canClose) return;
+            }
+
+            _closeApproved = true;
+            Close();
+        }
+        finally
+        {
+            _closing = false;
+        }
+    }
+
+    /// <summary>閉じなかった理由のあるタブを表に出す。</summary>
+    private void ShowTab(SettingsCloseBlocker area)
+    {
+        var name = area switch
+        {
+            SettingsCloseBlocker.Template => "依頼文のテンプレート設定タブ",
+            SettingsCloseBlocker.Focus => "依頼の観点設定タブ",
+            SettingsCloseBlocker.Hook => "適用後に実行するコマンド設定タブ",
+            _ => "詳細設定タブ",
+        };
+        var tab = this.GetLogicalDescendants().OfType<TabItem>()
+            .FirstOrDefault(t => AutomationProperties.GetName(t) == name);
+        if (tab is not null) tab.IsSelected = true;
     }
 }

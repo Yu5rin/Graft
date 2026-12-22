@@ -223,12 +223,15 @@
                                 <TextBlock Text="プロジェクト" Classes="settingLabel" />
                                 <TextBlock Text="集計するプロジェクトです。" Classes="settingHint" />
                             </StackPanel>
-                            <ComboBox Grid.Column="1" Classes="medium" ItemsSource="{Binding Projects}"
-                                      ItemTemplate="{StaticResource NameItemTemplate}"
-                                      SelectedItem="{Binding SelectedProject}"
-                                      AutomationProperties.Name="集計対象プロジェクト"
-                                      local:HelpTip.Standard="集計するプロジェクトを選びます。"
-                                      local:HelpTip.Detailed="下の表・合計に表示する集計対象のプロジェクトを選びます。プロジェクトごとに履歴が別々に記録されているため、複数プロジェクトの合計は表示されません。" />
+                            <Panel Grid.Column="1" VerticalAlignment="Center">
+                                <ComboBox Classes="medium" ItemsSource="{Binding Projects}"
+                                          ItemTemplate="{StaticResource NameItemTemplate}"
+                                          SelectedItem="{Binding SelectedProject}"
+                                          AutomationProperties.Name="集計対象プロジェクト"
+                                          local:HelpTip.Standard="集計するプロジェクトを選びます。"
+                                          local:HelpTip.Detailed="下の表・合計に表示する集計対象のプロジェクトを選びます。プロジェクトごとに履歴が別々に記録されているため、複数プロジェクトの合計は表示されません。" />
+                                <settings:ProjectPlaceholder ProjectCount="{Binding Projects.Count}" Selected="{Binding SelectedProject}" />
+                            </Panel>
                         </Grid>
                         <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                             <StackPanel Classes="settingText">
@@ -324,6 +327,7 @@
         <!--
             即時反映方式への移行で「保存」ボタンは撤去した（変更は変更した瞬間・またはTextBoxの
             フォーカスを外した瞬間に自動で保存される。SettingsViewModelのクラスドキュメント参照）。
+            例外は「適用後に実行するコマンド」と settings.json の直接編集で、閉じる前に確認する（SettingsViewModel.Close.cs）。
             代わりに「触りすぎて分からなくなった」ときの逃げ道として「すべての設定を既定に戻す」を同じ位置へ
             置く。破壊的操作なのでIsDefault（Enterキーでの実行）は与えない。
         -->
@@ -336,8 +340,8 @@
                     local:HelpTip.Detailed="設定は変更した瞬間に自動で保存され「保存しない」を選べないため、いろいろ触って分からなくなったときの逃げ道としてこのボタンを用意しています。押すと確認のダイアログが出て（Enterキーはキャンセルです）、実行するとテーマ・エディタ・適用の制限など、この設定画面（settings.json）の内容だけがすべて既定値に戻ります。登録済みのプロジェクト一覧、適用後に実行するコマンド、依頼文のテンプレート、これまでの適用履歴（バックアップ）は対象外で消えません。設定を戻した後にもう一度カスタマイズし直したい場合は、事前に「詳細（settings.json）」タブの「設定を書き出す」で今の内容を書き出しておくと安心です。" />
             <Button Grid.Column="2" Content="閉じる" Click="OnCloseClicked"
                     AutomationProperties.Name="設定を閉じる"
-                    local:HelpTip.Standard="この設定画面を閉じます。ここまでの変更はすでに自動で保存済みです。"
-                    local:HelpTip.Detailed="設定画面を閉じます。この画面の変更は操作した瞬間ごとに自動で保存されているため、閉じる前に別途保存する必要はありません。" />
+                    local:HelpTip.Standard="この設定画面を閉じます。保存していない編集があるときは、閉じる前に確認します。"
+                    local:HelpTip.Detailed="設定画面を閉じます。ほとんどの変更は操作した瞬間ごとに自動で保存されます。「適用後に実行するコマンド」と settings.json の直接編集で保存していないものがあるときは、保存する・破棄する・キャンセルを選ぶ確認が出ます。" />
         </Grid>
     </Grid>
 </Window>

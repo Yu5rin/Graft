@@ -14,13 +14,15 @@
         このUserControl自身のDataContextは（TabItem経由で）SettingsViewModelを継承するため、
         内側のGridで {Binding Focuses}（PromptFocusSettingsViewModel）へ明示的に設定し直す。
 
-        ・組み込みの観点は編集も削除もできない（編集欄は読み取り専用、保存・削除は押せない）。
+        ・自作の観点は自動で保存する（欄を離れた・別の観点へ移った・画面を閉じる）。
+        ・組み込みの観点は編集も削除もできない（編集欄は読み取り専用、削除は押せない）。
           手を加えたいときは「複製」で自分用の観点に写してから編集する。
         ・指示文に {{ が含まれているときは、変数は使えない旨を編集欄の下に出す。
     -->
-    <Grid DataContext="{Binding Focuses}" Margin="16,8" RowDefinitions="Auto,*,Auto">
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid x:Name="Body" DataContext="{Binding Focuses}" Margin="16,8" RowDefinitions="Auto,*,Auto">
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+        <StackPanel x:Name="Header" Grid.Row="0" Margin="0,0,0,8">
             <TextBlock Text="依頼の観点" Classes="sectionHeading first" />
             <TextBlock Classes="settingHint"
                        Text="依頼文のコピーと「AIに渡すファイルを選ぶ」画面に並ぶチップ（観点）の一覧です。選んだ観点の指示文が依頼文に入ります。組み込みの観点は編集できません。「複製」で自分用の観点にしてから編集してください。" />
@@ -46,19 +48,26 @@
 
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="Transparent" />
 
-            <ScrollViewer Grid.Column="2" Margin="8,0,0,0" VerticalScrollBarVisibility="Auto"
+            <ScrollViewer x:Name="EditorPane" Grid.Column="2" Margin="8,0,0,0" VerticalScrollBarVisibility="Auto"
                           DataContext="{Binding SelectedFocus}"
                           IsVisible="{Binding Converter={x:Static views:Converters.NotNull}}">
                 <StackPanel Spacing="8" Margin="0,0,8,0">
+                    <!-- 保存できない理由は、編集欄のいちばん上（名前と見出しの近く）に出す。 -->
+                    <TextBlock Text="{Binding Problem}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource StateError}"
+                               IsVisible="{Binding Problem, Converter={x:Static views:Converters.NotNull}}"
+                               AutomationProperties.Name="観点を保存できない理由"
+                               AutomationProperties.LiveSetting="Assertive" />
                     <TextBox Text="{Binding Name}" IsReadOnly="{Binding !IsEditable}"
                              Watermark="観点の名前（チップに出る短い名前）"
                              AutomationProperties.Name="観点の名前"
                              views:HelpTip.Standard="チップに出る短い名前です。組み込みの観点は変更できません。"
-                             views:HelpTip.Detailed="依頼文のコピーや「AIに渡すファイルを選ぶ」画面のチップに出る、短い名前です。自分で足した観点は自由に変えられます。組み込みの観点は読み取り専用です。変更後は下の「保存」を押すまで確定しません。" />
+                             views:HelpTip.Detailed="依頼文のコピーや「AIに渡すファイルを選ぶ」画面のチップに出る、短い名前です。自分で足した観点は自由に変えられます。組み込みの観点は読み取り専用です。変更は、欄を離れたとき・別の観点へ移ったとき・画面を閉じるときに自動で保存します。" />
 
                     <Grid ColumnDefinitions="Auto,*" >
                         <TextBlock Grid.Column="0" Text="見出し" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <ComboBox Grid.Column="1" Classes="medium" HorizontalAlignment="Left"
+                        <!-- 固定の幅にすると、狭い窓で右側（開く矢印）が切れるので、上限だけ決めて縮むようにする。 -->
+                        <ComboBox Grid.Column="1" MaxWidth="220" HorizontalAlignment="Stretch"
                                   ItemsSource="{Binding DataContext.Focuses.GroupChoices, ElementName=Root}"
                                   SelectedItem="{Binding Group}"
                                   IsEnabled="{Binding IsEditable}"
@@ -105,12 +114,6 @@
                               views:HelpTip.Detailed="オンにすると、この観点のチップは Excel VBA のプロジェクトを開いているときだけ表示され、依頼文にも入ります。VBA 以外のプロジェクトには出しません。見出しに「VBA」を選ぶときはオンにしてください。" />
 
                     <StackPanel Orientation="Horizontal">
-                        <Button Content="保存"
-                                Command="{Binding DataContext.Focuses.SaveEditCommand, ElementName=Root}"
-                                IsEnabled="{Binding IsEditable}"
-                                Margin="0,0,8,0" AutomationProperties.Name="観点を保存"
-                                views:HelpTip.Standard="上で編集した内容をこの観点へ保存します。"
-                                views:HelpTip.Detailed="名前・見出し・ツールチップ・指示文・VBA追記の変更を確定して focus.json に保存します。押すまでは編集中の内容です。組み込みの観点は編集できないため、このボタンは押せません。" />
                         <Button Content="削除"
                                 Command="{Binding DataContext.Focuses.DeleteCommand, ElementName=Root}"
                                 IsEnabled="{Binding IsEditable}"
@@ -122,17 +125,18 @@
             </ScrollViewer>
         </Grid>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+        <WrapPanel x:Name="Footer" Grid.Row="2" Margin="0,8,0,0">
             <Button Content="観点を追加" Command="{Binding AddCommand}" Margin="0,0,8,0"
                     AutomationProperties.Name="観点を追加"
                     views:HelpTip.Standard="名前だけを決めて、自分用の観点を新しく1件作ります。"
-                    views:HelpTip.Detailed="観点の名前を入力すると、見出し「自分用」の新しい観点が一覧の末尾に加わります。右側で指示文を書いて「保存」を押すと使えるようになります。既存の観点を土台にしたいときは「複製」が便利です。" />
+                    views:HelpTip.Detailed="観点の名前を入力すると、見出し「自分用」の新しい観点が一覧の末尾に加わります。右側で指示文を書くと、欄を離れたときに自動で保存します。既存の観点を土台にしたいときは「複製」が便利です。" />
             <Button Content="複製" Command="{Binding DuplicateCommand}" Margin="0,0,8,0"
                     AutomationProperties.Name="観点を複製"
                     views:HelpTip.Standard="選んでいる観点を、自分用の観点としてコピーします。組み込みの観点もコピーできます。"
                     views:HelpTip.Detailed="選んでいる観点（組み込みでも自作でも）を、名前に「（複製）」を足した自作の観点としてコピーします。組み込みの観点は編集できないので、指示文を自分の言い回しへ直したいときは、複製してから編集します。" />
-            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center"
+            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondary}" Margin="8,0,0,0" />
-        </StackPanel>
+        </WrapPanel>
     </Grid>
+    </ScrollViewer>
 </UserControl>

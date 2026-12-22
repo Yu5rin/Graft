@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Graft.ViewModels"
              xmlns:views="clr-namespace:Graft.Views"
+             xmlns:panels="clr-namespace:Graft.Views.SettingsPanels"
              x:Class="Graft.Views.SettingsPanels.TemplateSettingsView"
              x:Name="Root"
              AutomationProperties.Name="依頼文のテンプレート設定">
@@ -18,26 +19,34 @@
         v2.0のWPF版からの差分: RelativeSource AncestorType=Window で SettingsViewModel を辿っていた
         保存・削除ボタンは、このUserControl自身（#Root）のDataContextから参照する。
     -->
-    <Grid DataContext="{Binding Templates}" Margin="16,8" RowDefinitions="Auto,*,Auto">
+    <!--
+        窓が低いとき（800x600）は、説明文・一覧・ボタンが重ならないようタブ全体をスクロールする。
+        高さの決め方は FillViewport のコメント参照。
+    -->
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid x:Name="Body" DataContext="{Binding Templates}" Margin="16,8" RowDefinitions="Auto,*,Auto">
 
         <!--
             旧WrapPanel（ラベル280px＋入力欄＋チェックを横一列）は、プロジェクト名が長いと右端の
             チェックボックスが見切れていたため折り返しに頼っていた。他のタブと同じ
             「見出し → 項目（ラベル・説明・入力）」の縦積みにして、折り返しに頼らなくした。
         -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+        <StackPanel x:Name="Header" Grid.Row="0" Margin="0,0,0,8">
             <TextBlock Text="コピーの設定" Classes="sectionHeading first" />
             <Grid Classes="settingItem" ColumnDefinitions="*,Auto">
                 <StackPanel Classes="settingText">
                     <TextBlock Text="コピーに使うプロジェクト" Classes="settingLabel" />
                     <TextBlock Text="テンプレートの中の、プロジェクト名やファイル一覧の差し込み部分が、このプロジェクトの内容に置き換わります。" Classes="settingHint" />
                 </StackPanel>
-            <ComboBox Grid.Column="1" Classes="medium" ItemsSource="{Binding Projects}"
+            <Panel Grid.Column="1" VerticalAlignment="Center">
+            <ComboBox Classes="medium" ItemsSource="{Binding Projects}"
                       ItemTemplate="{StaticResource NameItemTemplate}"
                       SelectedItem="{Binding SelectedProject}"
                       AutomationProperties.Name="コピーに使うプロジェクト"
                       views:HelpTip.Standard="「コピー」ボタンを押したときに使うプロジェクトを選びます。テンプレート内のプロジェクト名などのプレースホルダの見え方が変わります。"
                       views:HelpTip.Detailed="下の「コピー」ボタンで実際にテンプレートをコピーする際、どのプロジェクトを対象として展開するかを選びます。テンプレートの中にプロジェクト名などを埋め込む書き方がある場合、ここで選んだプロジェクトの情報に置き換わります。テンプレートの中身自体を編集するだけならこの選択は影響しません。" />
+                <panels:ProjectPlaceholder ProjectCount="{Binding Projects.Count}" Selected="{Binding SelectedProject}" />
+            </Panel>
             </Grid>
             <CheckBox Classes="settingRow hinted" Content="継続用（短縮版）でコピーする" IsChecked="{Binding IsContinuationMode}"
                       AutomationProperties.Name="継続用の短縮版でコピーする"
@@ -59,7 +68,7 @@
                         <Grid AutomationProperties.Name="{Binding Name}" ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="1" Foreground="{DynamicResource TextSecondary}"
-                                       FontSize="{DynamicResource CaptionFontSize}"
+                                       FontSize="{DynamicResource CaptionFontSize}" Margin="8,0,0,0"
                                        Text="{Binding EstimatedTokensText}" />
                         </Grid>
                     </DataTemplate>
@@ -68,48 +77,61 @@
 
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="Transparent" />
 
-            <Grid Grid.Column="2" DataContext="{Binding SelectedTemplate}" Margin="8,0,0,0"
+            <Grid x:Name="EditorPane" Grid.Column="2" DataContext="{Binding SelectedTemplate}" Margin="8,0,0,0"
                   IsVisible="{Binding Converter={x:Static views:Converters.NotNull}}"
-                  RowDefinitions="Auto,*,Auto">
-                <TextBox Grid.Row="0" Text="{Binding Name}"
+                  RowDefinitions="Auto,Auto,*,Auto,Auto">
+                <!-- 組み込みは読み取り専用。なぜ打てないのかと、直したいときの手順を欄の上に出す。 -->
+                <StackPanel Grid.Row="0" Margin="0,0,0,8" IsVisible="{Binding IsBuiltIn}">
+                    <Border HorizontalAlignment="Left" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                            CornerRadius="{DynamicResource RadiusSm}" Padding="6,1">
+                        <TextBlock Text="組み込み" FontSize="{DynamicResource CaptionFontSize}" />
+                    </Border>
+                    <TextBlock Classes="settingHint"
+                               Text="組み込みのテンプレートは編集できません。「複製」で自分用のテンプレートにしてから編集してください。" />
+                </StackPanel>
+                <TextBox Grid.Row="1" Text="{Binding Name}"
                          IsReadOnly="{Binding IsBuiltIn}" Margin="0,0,0,8"
                          AutomationProperties.Name="テンプレート名"
                          views:HelpTip.Standard="選んだテンプレートの名前です。組み込みのテンプレートは名前を変更できません。"
-                         views:HelpTip.Detailed="左で選んだテンプレートの名前です。自分で追加したテンプレートは自由に変更できます。組み込みのテンプレート（Graftが最初から用意しているもの）は読み取り専用のため変更できません。変更後は下の「保存」を押すまで確定しません。" />
+                         views:HelpTip.Detailed="左で選んだテンプレートの名前です。自分で追加したテンプレートは自由に変更できます。組み込みのテンプレート（Graftが最初から用意しているもの）は読み取り専用のため変更できません。変更は、欄を離れたとき・別の項目へ移ったとき・画面を閉じるときに自動で保存します。" />
                 <!--
                     「type: feat|fix|refactor|...」のように区切りの無い長い語は折り返せず
                     右へはみ出すため、横方向にもスクロールできるようにする。
                 -->
-                <TextBox Grid.Row="1" Text="{Binding Body}"
+                <TextBox Grid.Row="2" Text="{Binding Body}"
                          IsReadOnly="{Binding IsBuiltIn}" AcceptsReturn="True" TextWrapping="Wrap"
                          FontFamily="{DynamicResource CodeFontFamily}" FontSize="{DynamicResource CodeFontSize}"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
                          AutomationProperties.Name="テンプレート本文"
                          views:HelpTip.Standard="AIへコピーする実際の文面です。ここを編集して自分好みの依頼文にできます。"
-                         views:HelpTip.Detailed="コマンドバーの「依頼文をコピー」でコピーされる実際の文面です。AIに「Graftが読み取れる決まった形式で回答してください」と伝える依頼文になっているため、大きく書き換えるとGraftが回答を正しく解析できなくなるおそれがあります。書式のコツを掴んだ上で、口調や追加の指示だけを調整することをおすすめします。組み込みのテンプレートは読み取り専用のため、書き換えたい場合は「コピー」で複製してから編集してください。" />
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
-                    <Button Content="保存"
-                            Command="{Binding DataContext.Templates.SaveEditCommand, ElementName=Root}"
-                            IsEnabled="{Binding !IsBuiltIn}"
-                            Margin="0,0,8,0" AutomationProperties.Name="テンプレートを保存"
-                            views:HelpTip.Standard="上で編集した名前・本文をこのテンプレートへ保存します。"
-                            views:HelpTip.Detailed="上のテンプレート名・本文への変更を確定して保存します。押すまでは編集中の内容であり、他のテンプレートへ切り替えると編集内容が失われる場合があります。組み込みのテンプレートは編集できないため、このボタンも無効化されています。" />
+                         views:HelpTip.Detailed="コマンドバーの「依頼文をコピー」でコピーされる実際の文面です。AIに「Graftが読み取れる決まった形式で回答してください」と伝える依頼文になっているため、大きく書き換えるとGraftが回答を正しく解析できなくなるおそれがあります。書式のコツを掴んだ上で、口調や追加の指示だけを調整することをおすすめします。組み込みのテンプレートは読み取り専用のため、書き換えたい場合は「複製」してから編集してください。変更は、欄を離れたときに自動で保存します。" />
+                <TextBlock Grid.Row="3" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Foreground="{DynamicResource StateError}"
+                           IsVisible="{Binding Problem, Converter={x:Static views:Converters.NotNull}}"
+                           AutomationProperties.Name="テンプレートを保存できない理由"
+                           AutomationProperties.LiveSetting="Assertive" />
+                <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,8,0,0">
                     <Button Content="削除"
                             Command="{Binding DataContext.Templates.DeleteCommand, ElementName=Root}"
                             IsEnabled="{Binding !IsBuiltIn}"
                             Margin="0,0,8,0" AutomationProperties.Name="テンプレートを削除"
                             views:HelpTip.Standard="このテンプレートを一覧から削除します。元に戻せません。"
-                            views:HelpTip.Detailed="選択中のテンプレートを一覧から完全に削除します。この操作は元に戻せないため、確認のダイアログが表示されます。組み込みのテンプレートは削除できないため、このボタンも無効化されています。よく使う内容を書き換えてしまう前に、「コピー」で複製を作ってから編集する方法もあります。" />
+                            views:HelpTip.Detailed="選択中のテンプレートを一覧から完全に削除します。この操作は元に戻せないため、確認のダイアログが表示されます。組み込みのテンプレートは削除できないため、このボタンも無効化されています。よく使う内容を書き換えてしまう前に、「複製」で写しを作ってから編集する方法もあります。" />
                 </StackPanel>
             </Grid>
         </Grid>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+        <!-- ボタンが4つあり、狭い窓では1段に収まらないので折り返す。 -->
+        <WrapPanel x:Name="Footer" Grid.Row="2" Margin="0,8,0,0">
             <Button Content="テンプレートを追加" Command="{Binding AddCommand}" Margin="0,0,8,0"
                     AutomationProperties.Name="テンプレートを追加"
                     views:HelpTip.Standard="空のテンプレートを新しく1件作成します。"
-                    views:HelpTip.Detailed="名前・本文が空の新しいテンプレートを一覧に追加し、右側の編集欄で内容を書けるようにします。書いたら「保存」を押すまで確定しません。" />
+                    views:HelpTip.Detailed="名前を入力すると、本文が空の新しいテンプレートを一覧に追加し、右側の編集欄で内容を書けるようにします。書いた内容は、欄を離れたときに自動で保存します。" />
+            <Button Content="複製" Command="{Binding DuplicateCommand}" Margin="0,0,8,0"
+                    AutomationProperties.Name="テンプレートを複製"
+                    views:HelpTip.Standard="選んでいるテンプレートを、自分用のテンプレートとしてコピーします。組み込みのテンプレートもコピーできます。"
+                    views:HelpTip.Detailed="選んでいるテンプレート（組み込みでも自作でも）を、名前に「（複製）」を足した自作のテンプレートとして追加します。組み込みのテンプレートは編集できないので、文面を直したいときは、複製してから編集します。" />
             <Button Content="コピー" Command="{Binding CopyCommand}" Margin="0,0,8,0"
                     AutomationProperties.Name="テンプレートをコピー"
                     views:HelpTip.Standard="選んだテンプレートの内容をクリップボードへコピーします。AIとの会話に貼り付けて使います。"
@@ -118,8 +140,9 @@
                     AutomationProperties.Name="プロジェクトの既定テンプレートに設定"
                     views:HelpTip.Standard="選んだテンプレートを、上で選んでいるプロジェクトの既定テンプレートにします。次回以降そのプロジェクトで自動的に選ばれます。"
                     views:HelpTip.Detailed="左で選んでいるテンプレートを、上の「プレビュー対象プロジェクト」で選んでいるプロジェクトの既定テンプレートとして登録します。以降、そのプロジェクトを開いてコマンドバーの「依頼文」を使うときに、このテンプレートが自動的に選択された状態になります。プロジェクトごとに異なる依頼文を使い分けたい場合に使います。" />
-            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center"
+            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondary}" Margin="8,0,0,0" />
-        </StackPanel>
+        </WrapPanel>
     </Grid>
+    </ScrollViewer>
 </UserControl>

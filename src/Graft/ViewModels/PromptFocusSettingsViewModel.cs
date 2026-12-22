@@ -14,7 +14,8 @@ namespace Graft.ViewModels;
 /// 【組み込みは編集も削除もできない】組み込みの観点（<see cref="PromptFocus.IsBuiltIn"/>）は、
 /// 版を上げたときにコード側の最新の文へ差し替わる前提で <c>focus.json</c> に書かない。
 /// 手を加えたいときは「複製」で自作の観点（<c>custom-&lt;Guid&gt;</c>）に写してから編集する。
-/// 編集欄の入力が先に変わっても、保存（<see cref="SaveEditCommand"/>）を押すまで <c>focus.json</c> は変わらない。
+/// 自作の観点の編集は自動で保存する（<see cref="CommitAsync"/>。欄を離れた・別の観点へ移った・画面を閉じる）。
+/// 保存できない内容（名前が空など）は書かずに、理由を <see cref="FocusEntry.Problem"/> に出して入力を残す。
 /// </summary>
 public sealed class PromptFocusSettingsViewModel : ObservableObject
 {
@@ -24,6 +25,9 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
     private FocusEntry? _selectedFocus;
     private string? _statusMessage;
     private GraftIssue? _errorIssue;
+
+    // focus.json への書き込みを1本に並べる（PromptTemplateViewModel の同名のゲートと同じ理由）。
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
 
     public PromptFocusSettingsViewModel(AppPaths appPaths, IDialogService dialogService)
     {
@@ -35,7 +39,6 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
         AddCommand = new AsyncRelayCommand(AddAsync, context: "依頼の観点の追加");
         DuplicateCommand = new AsyncRelayCommand(DuplicateAsync, () => _selectedFocus is not null, context: "依頼の観点の複製");
         DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => _selectedFocus is { IsBuiltIn: false }, context: "依頼の観点の削除");
-        SaveEditCommand = new AsyncRelayCommand(SaveEditAsync, () => _selectedFocus is { IsBuiltIn: false }, context: "依頼の観点の保存");
     }
 
     /// <summary>観点の一覧（組み込み17件＋自作。自作は追加順で組み込みの後ろ）。</summary>
@@ -47,12 +50,16 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
     public AsyncRelayCommand AddCommand { get; }
     public AsyncRelayCommand DuplicateCommand { get; }
     public AsyncRelayCommand DeleteCommand { get; }
-    public AsyncRelayCommand SaveEditCommand { get; }
 
     public FocusEntry? SelectedFocus
     {
         get => _selectedFocus;
-        set => SetProperty(ref _selectedFocus, value, RaiseCommandStates);
+        set
+        {
+            var previous = _selectedFocus;
+            if (!SetProperty(ref _selectedFocus, value, RaiseCommandStates)) return;
+            LeaveEntry(previous);
+        }
     }
 
     public string? StatusMessage
@@ -84,8 +91,11 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
         }
 
         ErrorIssue = loaded.Errors.FirstOrDefault();
+        // 開き直しは保存されている内容から始め直す（破棄した入力を自動保存に乗せない）。
+        _selectedFocus = null;
+        OnPropertyChanged(nameof(SelectedFocus));
         Focuses.Clear();
-        foreach (var focus in loaded.Value) Focuses.Add(new FocusEntry(focus));
+        foreach (var focus in loaded.Value) Focuses.Add(Watch(new FocusEntry(focus)));
         SelectedFocus = Focuses.FirstOrDefault();
     }
 
@@ -102,7 +112,7 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
             Name = name,
             Body = PromptFocusStore.EnsureHeading(name, string.Empty),
         };
-        var entry = new FocusEntry(focus);
+        var entry = Watch(new FocusEntry(focus));
         Focuses.Add(entry);
         if (!await PersistCustomAsync("追加").ConfigureAwait(true))
         {
@@ -112,7 +122,7 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
         }
 
         SelectedFocus = entry;
-        StatusMessage = "観点を追加しました。指示文を書いて「保存」を押してください。";
+        StatusMessage = "観点を追加しました。指示文を書くと、欄を離れたときに自動で保存します。";
     }
 
     /// <summary>
@@ -136,7 +146,7 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
             VbaOnly = source.VbaOnly,
             IsBuiltIn = false,
         };
-        var entry = new FocusEntry(focus);
+        var entry = Watch(new FocusEntry(focus));
         Focuses.Add(entry);
         if (!await PersistCustomAsync("複製").ConfigureAwait(true))
         {
@@ -170,37 +180,107 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
         StatusMessage = "観点を削除しました。";
     }
 
-    private async Task SaveEditAsync()
+    /// <summary>
+    /// 自作の観点1件の打ちかけを保存する（欄を離れた・別の観点へ移った・画面を閉じる）。
+    /// 保存できたか、保存するものが無ければ true。編集欄の文字は書き換えない
+    /// （指示文へ見出しを補うので、書き換えるとカーソル位置が飛ぶ。補った結果は、別の観点へ移って
+    /// 戻ったときに見える）。
+    /// </summary>
+    public async Task<bool> CommitAsync(FocusEntry? entry)
     {
-        if (_selectedFocus is not { IsBuiltIn: false } entry) return;
+        if (entry is not { IsBuiltIn: false }) return true;
 
-        var name = entry.Name.Trim();
-        if (name.Length == 0)
+        await _saveGate.WaitAsync().ConfigureAwait(true);
+        try
         {
-            StatusMessage = "観点の名前を入力してください。";
-            return;
+            if (!Focuses.Contains(entry) || !entry.IsDirty) return true;
+
+            var problem = Validate(entry);
+            if (problem is not null)
+            {
+                entry.Problem = problem;
+                StatusMessage = problem;
+                return false;
+            }
+
+            var name = entry.Name.Trim();
+            var raw = entry.Snapshot();
+            var updated = entry.Source with
+            {
+                Name = name,
+                Group = raw.Group,
+                Tooltip = raw.Tooltip.Trim(),
+                // 先頭が「## 」でなければ「## 名前」の行を補う。依頼文の中で観点ごとの見出しがそろうようにするため。
+                Body = PromptFocusStore.EnsureHeading(name, raw.Body),
+                VbaAddendum = string.IsNullOrWhiteSpace(raw.VbaAddendum) ? null : raw.VbaAddendum.TrimEnd(),
+                VbaOnly = raw.VbaOnly,
+            };
+            if (!await WriteAsync(Focuses.Select(e => ReferenceEquals(e, entry) ? updated : e.Source), "保存").ConfigureAwait(true))
+            {
+                entry.Problem = StatusMessage;
+                return false;
+            }
+
+            entry.MarkSaved(updated, raw);
+            StatusMessage = "観点を保存しました。";
+            return true;
         }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
+    /// <summary>画面を閉じる前に、打ちかけをすべて保存する。保存できずに残った観点を返す。</summary>
+    public async Task<IReadOnlyList<FocusEntry>> FlushAsync()
+    {
+        foreach (var entry in Focuses.Where(e => !e.IsBuiltIn).ToList())
+        {
+            await CommitAsync(entry).ConfigureAwait(true);
+        }
+        return Focuses.Where(e => e.IsDirty).ToList();
+    }
+
+    private static string? Validate(FocusEntry entry)
+    {
+        if (entry.Name.Trim().Length == 0) return "観点の名前を入力してください。名前が空の間は保存しません。";
 
         // 「VBA」の見出しを選べるのは、VBA専用の観点だけ（仕様書6.6）。VBAでないプロジェクトにも出る観点が
         // 「VBA」の見出しに並ぶと、見出しの意味（VBA プロジェクトのときだけ出す）と食い違うため。
         if (entry.Group == PromptFocusGroups.Vba && !entry.VbaOnly)
         {
-            StatusMessage = "見出し「VBA」は、VBA 専用の観点でだけ選べます。「VBA プロジェクトのときだけ出す」にチェックを入れてください。";
-            return;
+            return "見出し「VBA」は、VBA 専用の観点でだけ選べます。「VBA プロジェクトのときだけ出す」にチェックを入れてください。";
         }
 
-        entry.UpdateSource(entry.Source with
+        return null;
+    }
+
+    private void LeaveEntry(FocusEntry? previous)
+    {
+        if (previous is null) return;
+        _ = SafeHandler.RunAsync("依頼の観点の保存", async () =>
         {
-            Name = name,
-            Group = entry.Group,
-            Tooltip = entry.Tooltip.Trim(),
-            // 先頭が「## 」でなければ「## 名前」の行を補う。依頼文の中で観点ごとの見出しがそろうようにするため。
-            Body = PromptFocusStore.EnsureHeading(name, entry.Body),
-            VbaAddendum = string.IsNullOrWhiteSpace(entry.VbaAddendum) ? null : entry.VbaAddendum.TrimEnd(),
-            VbaOnly = entry.VbaOnly,
+            // 離れた観点はもう画面に出ていないので、整えた値（補った見出しなど）を欄へ戻してよい。
+            if (await CommitAsync(previous).ConfigureAwait(true) && !previous.IsDirty) previous.Revert();
         });
-        if (!await PersistCustomAsync("保存").ConfigureAwait(true)) return;
-        StatusMessage = "観点を保存しました。";
+    }
+
+    private FocusEntry Watch(FocusEntry entry)
+    {
+        entry.PropertyChanged += (sender, e) =>
+        {
+            if (e.PropertyName is not (nameof(FocusEntry.Name) or nameof(FocusEntry.Group) or nameof(FocusEntry.VbaOnly))) return;
+
+            // 理由を出している間は、直ったらその場で消す。
+            if (entry.Problem is not null) entry.Problem = Validate(entry);
+
+            // 選択欄とチェックは、他のタブと同じく選んだ瞬間に保存する（文字の欄は欄を離れたとき）。
+            if (e.PropertyName != nameof(FocusEntry.Name) && ReferenceEquals(entry, _selectedFocus) && entry.IsDirty)
+            {
+                _ = SafeHandler.RunAsync("依頼の観点の保存", () => CommitAsync(entry));
+            }
+        };
+        return entry;
     }
 
     /// <summary>
@@ -210,8 +290,20 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
     /// </summary>
     private async Task<bool> PersistCustomAsync(string operation)
     {
-        var all = Focuses.Select(e => e.Source).ToList();
-        var saved = await _store.SaveAsync(all).ConfigureAwait(true);
+        await _saveGate.WaitAsync().ConfigureAwait(true);
+        try
+        {
+            return await WriteAsync(Focuses.Select(e => e.Source), operation).ConfigureAwait(true);
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
+    private async Task<bool> WriteAsync(IEnumerable<PromptFocus> focuses, string operation)
+    {
+        var saved = await _store.SaveAsync(focuses.ToList()).ConfigureAwait(true);
         if (saved.IsSuccess)
         {
             ErrorIssue = null;
@@ -229,11 +321,10 @@ public sealed class PromptFocusSettingsViewModel : ObservableObject
     {
         DuplicateCommand.RaiseCanExecuteChanged();
         DeleteCommand.RaiseCanExecuteChanged();
-        SaveEditCommand.RaiseCanExecuteChanged();
     }
 }
 
-/// <summary>観点1件分の編集用ラッパー。保存を押すまで <see cref="Source"/>（保存される値）は変わらない。</summary>
+/// <summary>観点1件分の編集用ラッパー。保存できるまで <see cref="Source"/>（保存されている値）は変わらない。</summary>
 public sealed class FocusEntry : ObservableObject
 {
     private string _name;
@@ -242,6 +333,12 @@ public sealed class FocusEntry : ObservableObject
     private string _body;
     private string _vbaAddendum;
     private bool _vbaOnly;
+    private string? _problem;
+
+    // 最後に読み込んだ・保存したときの、編集欄の値。これと違えば「打ちかけ」。
+    // Source と比べないのは、保存時に値を整える（前後の空白・見出しの補い）ためと、手で書いた
+    // focus.json を、開いて閉じただけで書き換えたり確認を出したりしないため。
+    private FocusFields _baseline;
 
     public FocusEntry(PromptFocus source)
     {
@@ -252,7 +349,17 @@ public sealed class FocusEntry : ObservableObject
         _body = source.Body;
         _vbaAddendum = source.VbaAddendum ?? string.Empty;
         _vbaOnly = source.VbaOnly;
+        _baseline = Snapshot();
     }
+
+    /// <summary>編集欄の今の値。</summary>
+    public FocusFields Snapshot() => new(_name, _group, _tooltip, _body, _vbaAddendum, _vbaOnly);
+
+    /// <summary>まだ保存していない変更があるか。</summary>
+    public bool IsDirty => Snapshot() != _baseline;
+
+    /// <summary>保存できない理由。編集欄の近くに出す。無ければ null。</summary>
+    public string? Problem { get => _problem; set => SetProperty(ref _problem, value); }
 
     public PromptFocus Source { get; private set; }
 
@@ -265,7 +372,16 @@ public sealed class FocusEntry : ObservableObject
 
     public string Name { get => _name; set => SetProperty(ref _name, value); }
 
-    public string Group { get => _group; set => SetProperty(ref _group, value); }
+    // ComboBox は編集欄の対象が切り替わる途中で「未選択」を書き戻すことがある。見出しの無い観点は
+    // 作れないので、空は受け付けない（受け付けると、触っていないのに打ちかけ扱いになる）。
+    public string Group
+    {
+        get => _group;
+        set
+        {
+            if (!string.IsNullOrEmpty(value)) SetProperty(ref _group, value);
+        }
+    }
 
     public string Tooltip { get => _tooltip; set => SetProperty(ref _tooltip, value); }
 
@@ -294,6 +410,20 @@ public sealed class FocusEntry : ObservableObject
     /// <summary>一覧の右に添える見出し名（「自分用」など）。</summary>
     public string GroupLabel => Source.IsBuiltIn ? $"{Source.Group}・組み込み" : Source.Group;
 
+    /// <summary>
+    /// 保存できた内容を覚える。編集欄の値には触れない（打っている最中にカーソルが飛ばないように）。
+    /// </summary>
+    public void MarkSaved(PromptFocus saved, FocusFields written)
+    {
+        Source = saved;
+        _baseline = written;
+        Problem = null;
+        OnPropertyChanged(nameof(GroupLabel));
+    }
+
+    /// <summary>保存していない入力を捨てて、保存されている内容へ戻す。</summary>
+    public void Revert() => UpdateSource(Source);
+
     public void UpdateSource(PromptFocus updated)
     {
         Source = updated;
@@ -303,6 +433,8 @@ public sealed class FocusEntry : ObservableObject
         _body = updated.Body;
         _vbaAddendum = updated.VbaAddendum ?? string.Empty;
         _vbaOnly = updated.VbaOnly;
+        _baseline = Snapshot();
+        Problem = null;
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Group));
         OnPropertyChanged(nameof(Tooltip));
@@ -313,3 +445,6 @@ public sealed class FocusEntry : ObservableObject
         OnPropertyChanged(nameof(HasVariableWarning));
     }
 }
+
+/// <summary>観点の編集欄の値ひとまとまり。打ちかけの判定に使う。</summary>
+public sealed record FocusFields(string Name, string Group, string Tooltip, string Body, string VbaAddendum, bool VbaOnly);
