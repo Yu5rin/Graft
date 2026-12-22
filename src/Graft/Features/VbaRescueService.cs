@@ -49,7 +49,7 @@ public sealed record VbaRescueItem(string FileName, string FullPath, VbaRescueFi
     public string KindLabel => Kind switch
     {
         VbaRescueKind.Auto => "反映前の自動控え",
-        VbaRescueKind.Mirror => "置き換える前の Graft のファイル",
+        VbaRescueKind.Mirror => "置き換え前の Graft のファイル",
         _ => "上書き前",
     };
 }
