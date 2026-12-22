@@ -43,6 +43,19 @@ public partial class ShellWindow : Window
     private double _graftPanelHeight = 260;
     private double _graftPanelWidth = 460;
 
+    // 上の _sideViewWidth と _graftPanelWidth は利用者が決めた幅（layout.jsonへ保存する値）。画面の幅が
+    // 足りない間は、それより狭い値を列へ入れる（FitPaneWidths）。下の2つは「こちらで列へ入れた幅」で、
+    // 列の幅がこれと違っていれば利用者がスプリッタで変えたと分かる。列の実寸を読んで記憶すると、
+    // 一時的に縮めた値で利用者の幅を上書きしてしまうため、この区別が要る。NaNは「その列を使っていない」。
+    private double _appliedSideViewWidth = double.NaN;
+    private double _appliedGraftPanelWidth = double.NaN;
+
+    // ウィンドウ本体の列の下限。XAMLの値（BodyGridの列3、EditorAreaGridの列0、サイドバーの幅）と一致させる。
+    private const double SideBarWidth = 48;
+    private const double SplitterWidth = 6;
+    private const double MainColumnMinWidth = 320;
+    private const double EditorColumnMinWidth = 200;
+
     // 課題2: 「閉じたときの動作」設定。既定は"exit"（終了する）。StartupCoordinatorが
     // 起動時・設定変更時に設定する。設定は即時反映のため、ここは可変プロパティにする。
     private string _closeBehavior = "exit";
@@ -110,6 +123,10 @@ public partial class ShellWindow : Window
         InitializeComponent();
         AddHandler(KeyDownEvent, OnTunnelKeyDown, RoutingStrategies.Tunnel);
         InitializeProjectComboBoxWheel(); // ShellWindow.ProjectComboBox.cs参照。
+        // ウィンドウの幅が変わったとき（BodyGrid）と、サイドビューの境界を動かしてエディタ側の幅が
+        // 変わったとき（EditorAreaGrid）に、ペインの幅を収め直す。
+        BodyGrid.SizeChanged += (_, _) => FitPaneWidths();
+        EditorAreaGrid.SizeChanged += (_, _) => FitPaneWidths();
         // 実機で確認された指摘3: プロンプトテンプレートの選択に必ず3クリックかかっていた
         // （開く→項目を選ぶ→「コピー」を押す）。ダブルタップとEnterで「選んで即コピーして
         // 閉じる」を追加する（ProjectPane.axaml.csのOnDoubleTappedと同じ作法）。
@@ -418,18 +435,23 @@ public partial class ShellWindow : Window
     /// </summary>
     private void ApplySideViewState()
     {
+        AdoptUserPaneWidths();
         if (ViewModel.IsSideViewCollapsed)
         {
             SideViewColumn.MinWidth = 0;
             SideViewColumn.Width = new GridLength(0);
             SideViewSplitter.IsVisible = false;
+            _appliedSideViewWidth = double.NaN;
         }
         else
         {
             SideViewColumn.MinWidth = SideViewMinWidth;
             SideViewColumn.Width = new GridLength(_sideViewWidth);
             SideViewSplitter.IsVisible = true;
+            _appliedSideViewWidth = _sideViewWidth;
         }
+
+        FitPaneWidths();
     }
 
     /// <summary>
@@ -440,6 +462,9 @@ public partial class ShellWindow : Window
     /// </summary>
     private void ApplyGraftPanelState()
     {
+        AdoptUserPaneWidths();
+        // 下配置・折りたたみでは列を使わない（右配置で展開する分岐だけが改めて値を入れる）。
+        _appliedGraftPanelWidth = double.NaN;
         if (ViewModel.GraftPanelPlacement == GraftPanelPlacementKind.Right)
         {
             ApplyGraftPanelStateRight();
@@ -448,6 +473,8 @@ public partial class ShellWindow : Window
         {
             ApplyGraftPanelStateBottom();
         }
+
+        FitPaneWidths();
     }
 
     /// <summary>
@@ -508,6 +535,7 @@ public partial class ShellWindow : Window
 
             GraftPanelColumn.MinWidth = GraftPanelMinWidth;
             GraftPanelColumn.Width = new GridLength(_graftPanelWidth);
+            _appliedGraftPanelWidth = _graftPanelWidth;
             GraftSplitterColumn.Width = GridLength.Auto;
             GraftSplitterRight.IsVisible = true;
 
@@ -540,7 +568,70 @@ public partial class ShellWindow : Window
     }
 
     /// <summary>
-    /// 接ぎ木パネルが展開中に限り、現在の配置（移動元）での実寸を記憶する。
+    /// サイドビューと右配置の接ぎ木パネルを、ウィンドウの幅に収まる幅にする。
+    ///
+    /// Gridは固定幅の列を縮めないため、利用者の幅をそのまま入れると合計がウィンドウより広くなり、
+    /// 右端のパネルがはみ出す（幅960・既定の260pxと460pxで約20px）。縮める順は、まず残り幅を受け持つ
+    /// エディタ（<see cref="EditorColumnMinWidth"/>まで）、次に接ぎ木パネル（<see cref="GraftPanelMinWidth"/>
+    /// まで）、それでも足りなければサイドビュー（<see cref="SideViewMinWidth"/>まで）。最後の段は、
+    /// サイドビューを約280pxより広げたまま最小幅960pxで使うと必要になる。最小幅の合計は
+    /// 48+180+6+200+6+420=860pxで960pxに収まるので、定数は変えていない。
+    /// ここで縮めた値は記憶しないので、ウィンドウを広げれば利用者の幅に戻る。
+    /// </summary>
+    private void FitPaneWidths()
+    {
+        var total = BodyGrid.Bounds.Width;
+        if (total <= 0 || DataContext is not ShellViewModel) return;
+
+        AdoptUserPaneWidths();
+        var rightOpen = ViewModel.GraftPanelPlacement == GraftPanelPlacementKind.Right && ViewModel.IsGraftPanelOpen;
+        // 右配置で展開中は、本体の列の下限をパネルの分まで引き上げる。サイドビューの境界を
+        // ドラッグしても、パネルの居場所が無くなるところまでは広げられなくなる。
+        var reserved = rightOpen
+            ? EditorColumnMinWidth + SplitterWidth + GraftPanelMinWidth
+            : MainColumnMinWidth;
+        BodyGrid.ColumnDefinitions[3].MinWidth = reserved;
+
+        var side = 0.0;
+        var sideSplitter = 0.0;
+        if (!ViewModel.IsSideViewCollapsed)
+        {
+            sideSplitter = SplitterWidth;
+            side = Math.Clamp(total - SideBarWidth - sideSplitter - reserved, SideViewMinWidth,
+                Math.Max(SideViewMinWidth, _sideViewWidth));
+            _appliedSideViewWidth = side;
+            if (SideViewColumn.Width.Value != side) SideViewColumn.Width = new GridLength(side);
+        }
+
+        if (rightOpen)
+        {
+            var available = total - SideBarWidth - side - sideSplitter - SplitterWidth - EditorColumnMinWidth;
+            var panel = Math.Clamp(available, GraftPanelMinWidth, Math.Max(GraftPanelMinWidth, _graftPanelWidth));
+            _appliedGraftPanelWidth = panel;
+            if (GraftPanelColumn.Width.Value != panel) GraftPanelColumn.Width = new GridLength(panel);
+        }
+    }
+
+    /// <summary>利用者がスプリッタ（ドラッグ・矢印キー）で変えた列の幅を、記憶する幅へ取り込む。</summary>
+    private void AdoptUserPaneWidths()
+    {
+        if (IsChangedByUser(SideViewColumn, _appliedSideViewWidth))
+        {
+            _sideViewWidth = _appliedSideViewWidth = SideViewColumn.Width.Value;
+        }
+
+        if (IsChangedByUser(GraftPanelColumn, _appliedGraftPanelWidth))
+        {
+            _graftPanelWidth = _appliedGraftPanelWidth = GraftPanelColumn.Width.Value;
+        }
+
+        static bool IsChangedByUser(ColumnDefinition column, double applied)
+            => !double.IsNaN(applied) && column.Width.IsAbsolute && column.Width.Value > 0
+               && Math.Abs(column.Width.Value - applied) > 0.5;
+    }
+
+    /// <summary>
+    /// 接ぎ木パネルが下配置で展開中に限り、移動元の高さを記憶する。
     /// 折りたたみ直前・配置切替直前のどちらからも呼ばれる共通処理
     /// （<see cref="OnShellViewModelPropertyChanged"/>参照）。
     /// </summary>
@@ -548,11 +639,9 @@ public partial class ShellWindow : Window
     {
         if (!ViewModel.IsGraftPanelOpen) return;
 
-        if (Grid.GetColumn(GraftPanelControl) == 2)
-        {
-            _graftPanelWidth = SafeLength(GraftPanelColumn.ActualWidth, _graftPanelWidth);
-        }
-        else
+        // 右配置の幅はここで実寸を読まない。画面に収めるために縮めていることがあるため
+        // （AdoptUserPaneWidthsが、利用者が変えた分だけを取り込む）。
+        if (Grid.GetColumn(GraftPanelControl) != 2)
         {
             _graftPanelHeight = SafeLength(GraftPanelRow.ActualHeight, _graftPanelHeight);
         }
@@ -564,10 +653,6 @@ public partial class ShellWindow : Window
         switch (e.PropertyName)
         {
             case nameof(ShellViewModel.IsSideViewCollapsed):
-                if (ViewModel.IsSideViewCollapsed)
-                {
-                    _sideViewWidth = SafeLength(SideViewColumn.ActualWidth, _sideViewWidth);
-                }
                 ApplySideViewState();
                 break;
             case nameof(ShellViewModel.IsGraftPanelOpen):
@@ -655,11 +740,8 @@ public partial class ShellWindow : Window
         // ResolveWindowBoundsがプライマリモニタ中央へ補正する（バグ1: NaNのままSaveAsyncして
         // 例外になっていた不具合の修正）。
 
-        if (!ViewModel.IsSideViewCollapsed)
-        {
-            _sideViewWidth = SafeLength(SideViewColumn.ActualWidth, _sideViewWidth);
-        }
-        // 終了時点の配置での実寸を記憶する（下配置なら高さ、右配置なら幅）。
+        // 利用者が決めた幅（画面に収めるために縮めた値ではない）と、下配置の高さを記憶する。
+        AdoptUserPaneWidths();
         CaptureGraftPanelActualSize();
 
         var paneLayout = ViewModel.Graft.GetCurrentPaneLayout();
