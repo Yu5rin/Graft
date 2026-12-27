@@ -149,9 +149,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     // 機能追加（自動更新）。設定本体（settings.json）に持たせるのはこの3項目のみで、
     // 実際の更新確認・ダウンロード・インストールの状態はSettingsViewModel.Update.cs
     // （分割ファイル）が持つ非永続プロパティ側で扱う。上の2項目と同じ即時反映方式。
-    // _updateAutoInstallは1.0.25で追加（確認なしで自動更新する。既定オフ。AutoUpdatePolicy参照）。
     private bool _updateCheckOnStartup = true;
-    private bool _updateAutoInstall;
     private string _updateCheckUrl = new UpdateSettings().CheckUrl;
 
     /// <param name="appPaths">現在のデータ保存先。</param>
@@ -176,27 +174,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// 機能追加（自動更新）: 書き込み権限が無い場合の案内でリリースページを開くのに使う。
     /// 省略時は<see cref="Platform.Null.NullExternalLinkLauncher"/>（何もしない）。
     /// </param>
-    /// <param name="releaseFeed">
-    /// 機能追加（自動更新）: GitHub Releases APIとの通信手段。省略時は実通信を行う
-    /// <see cref="Core.Update.GitHubReleaseFeed"/>。テストからフェイクへ差し替える。
-    /// </param>
-    /// <param name="updateDownloader">
-    /// 機能追加（自動更新）: 配布物ZIPのダウンロード手段。省略時は実通信を行う
-    /// <see cref="Core.Update.HttpUpdateDownloader"/>。テストからフェイクへ差し替える。
-    /// </param>
-    /// <param name="checksumFileSource">
-    /// 機能追加（1.0.29）: SHA256の照合値ファイル（.sha256）の取得手段。省略時は、
-    /// <paramref name="releaseFeed"/>も省略（＝本番）なら実通信を行う
-    /// <see cref="Core.Update.HttpChecksumFileSource"/>、<paramref name="releaseFeed"/>を差し替えている
-    /// （＝テスト）なら取得しない。フェイクのフィードを使うテストが、意図せず実際のGitHubへ
-    /// 通信しないようにするため。
+    /// <param name="updateTransport">
+    /// 更新の確認と取得の手段。省略時は実通信を行う <see cref="Core.Update.UpdateTransport"/>。テストは必ず差し替える。
     /// </param>
     public SettingsViewModel(
         AppPaths appPaths, IDialogService dialogService, IUiServices ui,
         Action<Settings>? onLiveSettingsChanged = null, string? exeDirectory = null,
         IFontCatalog? fontCatalog = null, IExternalLinkLauncher? externalLinks = null,
-        Core.Update.IReleaseFeed? releaseFeed = null, Core.Update.IUpdateDownloader? updateDownloader = null,
-        Core.Update.IChecksumFileSource? checksumFileSource = null)
+        Core.Update.IUpdateTransport? updateTransport = null)
     {
         ArgumentNullException.ThrowIfNull(appPaths);
         ArgumentNullException.ThrowIfNull(ui);
@@ -212,7 +197,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settingsStore = new SettingsStore(appPaths);
         var projectStore = new ProjectStore(appPaths);
 
-        InitializeUpdateFeature(appPaths, externalLinks, releaseFeed, updateDownloader, checksumFileSource);
+        InitializeUpdateFeature(externalLinks, updateTransport);
 
         Templates = new PromptTemplateViewModel(appPaths, projectStore, dialogService, _settings, ui);
         Focuses = new PromptFocusSettingsViewModel(appPaths, dialogService);
@@ -502,41 +487,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </summary>
     public bool MinimizeToTray { get => _minimizeToTray; set => SetEditableProperty(ref _minimizeToTray, value); }
 
-    /// <summary>機能追加（自動更新）: 起動時に更新を確認するか。チェックボックスのため即時反映。既定オン。</summary>
-    public bool UpdateCheckOnStartup
+    /// <summary>起動時に更新を確認するか。チェックボックスのため即時反映。既定オン。</summary>
+    public bool UpdateCheckOnStartup { get => _updateCheckOnStartup; set => SetEditableProperty(ref _updateCheckOnStartup, value); }
+
+    /// <summary>
+    /// 更新の確認先。空欄は GitHub。TextBox のためフォーカスを外すか Enter で確定する。
+    /// 誤りは入力欄の下に出し（<see cref="UpdateSourceError"/>）、設定の検証が保存しない。
+    /// </summary>
+    public string UpdateCheckUrl
     {
-        get => _updateCheckOnStartup;
+        get => _updateCheckUrl;
         set
         {
-            if (!SetEditableProperty(ref _updateCheckOnStartup, value)) return;
-            // 「確認なしで自動更新する」は起動時の確認が前提（オフなら起動時には確認自体が行われず
-            // 意味を持たない）。画面ではこの値でチェックボックスを無効表示にしているので、
-            // 無効表示の切り替えをバインディングへ知らせる。
-            OnPropertyChanged(nameof(IsUpdateAutoInstallAvailable));
+            if (SetEditableProperty(ref _updateCheckUrl, value)) OnPropertyChanged(nameof(UpdateSourceError));
         }
     }
-
-    /// <summary>
-    /// 機能追加（1.0.25・確認なしの自動更新）: 新しい版が見つかったとき、確認ダイアログを出さずに
-    /// 裏でダウンロード・検証・入れ替えまで進めるか。チェックボックスのため即時反映。<b>既定オフ</b>。
-    /// 判断の詳細と、オンでもダイアログへ戻す場合は<see cref="Core.Update.AutoUpdatePolicy"/>と
-    /// SettingsViewModel.AutoUpdate.cs参照。手動の「今すぐ更新を確認」には影響しない。
-    /// </summary>
-    public bool UpdateAutoInstall { get => _updateAutoInstall; set => SetEditableProperty(ref _updateAutoInstall, value); }
-
-    /// <summary>
-    /// 「確認なしで自動更新する」を操作できるか。起動時に更新を確認しない設定のときは、確認自体が
-    /// 行われず設定が意味を持たないため、画面ではチェックボックスを無効表示にする
-    /// （値そのものは変えない。起動時の確認をまたオンにすれば、選んでいた状態のまま効く）。
-    /// </summary>
-    public bool IsUpdateAutoInstallAvailable => _updateCheckOnStartup;
-
-    /// <summary>
-    /// 機能追加（自動更新）: 更新確認先URL。TextBoxのため<see cref="SettingsWindow"/>側で
-    /// UpdateSourceTrigger=LostFocusを指定し、フォーカスを外すかEnterで確定する
-    /// （他のテキスト入力欄と同じ作法。クラスドキュメントの【即時反映方式】参照）。
-    /// </summary>
-    public string UpdateCheckUrl { get => _updateCheckUrl; set => SetEditableProperty(ref _updateCheckUrl, value); }
 
     /// <summary>15章・4章 エディタ設定（12項目）。設定画面の「エディタ」タブが編集する。</summary>
     public string EditorFontSizeText { get => _editorFontSizeText; set => SetEditableProperty(ref _editorFontSizeText, value); }
@@ -693,8 +658,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         await Hooks.InitializeAsync(ct).ConfigureAwait(true);
         // 機能追加（v1.0.11）: 「バージョン情報」タブの「最終確認」表示の初期値。
         // まだ一度もこのプロセスで確認していなくても、過去の起動で確認済みならその日時を
-        // 表示できるよう、update-check.jsonから読み直す（SettingsViewModel.Update.cs参照）。
-        await RefreshUpdateLastCheckedAsync(ct).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -1133,9 +1096,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         SetProperty(ref _launchAtStartup, s.LaunchAtStartup, nameof(LaunchAtStartup));
         SetProperty(ref _minimizeToTray, s.MinimizeToTray, nameof(MinimizeToTray));
         SetProperty(ref _updateCheckOnStartup, s.Update.CheckOnStartup, nameof(UpdateCheckOnStartup));
-        OnPropertyChanged(nameof(IsUpdateAutoInstallAvailable));
-        SetProperty(ref _updateAutoInstall, s.Update.AutoInstall, nameof(UpdateAutoInstall));
         SetProperty(ref _updateCheckUrl, s.Update.CheckUrl, nameof(UpdateCheckUrl));
+        OnPropertyChanged(nameof(UpdateSourceError));
         PopulateVbaFields(s);
         PopulateEditorFields(s.Editor);
     }
@@ -1169,7 +1131,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CloseBehavior = _closeBehavior,
         LaunchAtStartup = _launchAtStartup,
         MinimizeToTray = _minimizeToTray,
-        Update = new UpdateSettings { CheckOnStartup = _updateCheckOnStartup, AutoInstall = _updateAutoInstall, CheckUrl = _updateCheckUrl },
+        Update = new UpdateSettings { CheckOnStartup = _updateCheckOnStartup, CheckUrl = _updateCheckUrl },
         Vba = BuildVbaSettings(),
         ClipboardWatch = new ClipboardWatchSettings
         {

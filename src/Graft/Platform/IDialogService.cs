@@ -117,4 +117,16 @@ public interface IDialogService
     /// </remarks>
     Task<bool> ConfirmDestructiveAsync(string title, string message, string actionLabel)
         => ConfirmAsync(title, message, actionLabel);
+
+    /// <summary>「新しい版があります」の小窓。Esc と × は「あとで」。既定実装は「あとで」（画面の無い環境向け）。</summary>
+    Task<UpdateOfferChoice> ShowUpdateOfferAsync(UpdateOffer offer) => Task.FromResult(UpdateOfferChoice.Later);
+
+    /// <summary>「更新しています」の小窓を出す。Esc・×・Alt+F4・背景のクリックでは閉じない。</summary>
+    IUpdateProgressDialog ShowUpdateProgress(string message) => new NoUpdateProgressDialog();
+
+    private sealed class NoUpdateProgressDialog : IUpdateProgressDialog
+    {
+        public void Report(double fraction) { }
+        public void Dispose() { }
+    }
 }

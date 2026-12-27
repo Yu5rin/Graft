@@ -49,7 +49,7 @@ public static class ExceptionMessages
             // 更新の確認・ダウンロード（Core.Update）で使う。以前は通信断のとき
             // HttpRequestExceptionの原文（英語の内部メッセージ。異常系点検「低」5件目の実測では
             // 「The proxy tunnel request to proxy '...' failed...」）がそのままダイアログへ
-            // 出る経路があった（HttpUpdateDownloader）。
+            // 出る経路があった（更新のダウンロード）。
             // SocketExceptionはHttpRequestException.InnerExceptionとして包まれて届くことが
             // 多い（名前解決不能はSocketError.HostNotFound、接続拒否はConnectionRefused等）ため、
             // まずInnerExceptionを見て「名前解決」特有の理由を判定し、それ以外は
@@ -196,8 +196,7 @@ public static class ExceptionMessages
     /// 区別できない。判定できない場合（InnerExceptionが無い・別の型）は名前解決以外の
     /// 一般的な接続失敗として扱う（呼び出し元のswitch式のフォールスルー）。
     ///
-    /// <see cref="Update.GitHubReleaseFeed"/>が更新確認の失敗理由（<see
-    /// cref="Update.ReleaseFetchFailureReason"/>）を分類する際にも同じ判定を使うため、
+    /// 更新の確認（<see cref="Update.UpdateChecker"/>）が失敗理由を分類する際にも同じ判定を使うため、
     /// 同一アセンブリ内に限りinternalで公開する（判定ロジックを2箇所に重複させないため）。
     /// </summary>
     internal static bool IsNameResolutionFailure(Exception ex)

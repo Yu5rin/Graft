@@ -51,62 +51,40 @@
                 超えてはみ出さない）。
             -->
             <TextBlock Text="更新" Classes="sectionHeading first" />
-            <!--
-                機能追加（v1.0.11・「起動時に更新チェックされているか分からない」への対応）:
-                起動時1日1回の絞り込みや通信の成否は画面から見えず「確認したのか・スキップ
-                されたのか・そもそも動いていないのか」を利用者が区別できなかった。実際に
-                通信して確認した直近の日時を常時表示することで、「確認したのに何も起きない」を
-                「確認した結果、最新でした」と分かる形にする。詳細な結果（最新／新版あり／
-                失敗）はlogs/<日付>.logへ記録する（SettingsViewModel.Update.cs参照）。
-            -->
-            <TextBlock Text="{Binding UpdateLastCheckedText}" Classes="fieldHint" Margin="0,0,0,10"
-                       AutomationProperties.Name="更新の最終確認日時" />
-            <CheckBox Classes="settingRow hinted" Content="起動時に更新を確認する" IsChecked="{Binding UpdateCheckOnStartup}"
-                      AutomationProperties.Name="起動時に更新を確認する"
-                      local:HelpTip.Standard="Graftを起動するたびにGitHubへ新しいバージョンが無いか確認します（テーマ変更・データ保存先の移動・更新の適用後などGraft自身が再起動したときは除きます）。既定はオンです。"
-                      local:HelpTip.Detailed="オンにすると（既定）、利用者がGraftを起動するたびに、GitHub（下の「チェック先URL」）へ新しいバージョンが無いか問い合わせます。見つかった場合はダイアログで知らせ、同意した場合のみダウンロードが始まります（下の「確認せずに自動で更新する」をオンにした場合を除き、無断でダウンロードされることはありません）。ただし、テーマ変更・データ保存先の移動・自動更新の適用後などGraft自身が自己再起動して起動したときは、この設定がオンでも確認しません（利用者が意図した起動ではないため）。オフにしても、下の「今すぐ更新を確認」はいつでも使えます。確認・ダウンロードのとき以外、Graftは外部と通信しません。" />
-            <TextBlock Text="Graft を起動するたびに、新しい版があるかを GitHub に問い合わせます（Graft が自分で再起動したときは除きます）。"
+            <TextBlock Text="{Binding CurrentVersionLine}" Classes="fieldHint" Margin="0,0,0,10" />
+            <TextBlock Text="{Binding UpdatePolicyNotice}" Classes="fieldHint" TextWrapping="Wrap" Margin="0,0,0,10"
+                       IsVisible="{Binding UpdatePolicyNotice, Converter={x:Static local:Converters.NotNull}}"
+                       AutomationProperties.Name="管理者の更新設定" />
+            <CheckBox Classes="settingRow hinted" Content="起動時に確認" IsChecked="{Binding UpdateCheckOnStartup}"
+                      IsEnabled="{Binding IsUpdateCheckOnStartupEditable}"
+                      AutomationProperties.Name="起動時に確認"
+                      local:HelpTip.Standard="起動のときに新しい版があるかを確認先に問い合わせます。見つかったときは知らせるだけで、勝手には入れ替えません。"
+                      local:HelpTip.Detailed="オンにすると（既定）、Graft を起動するたびに下の確認先へ接続して、新しい版があるかを調べます。見つかったときは画面の上の帯に「新しい版があります」というボタンを出すだけで、勝手にダウンロードや入れ替えはしません。失敗はログに残すだけです。Graft が自分で再起動したときは確認しません。オフにすると起動時には接続せず、「今すぐ確認」を押したときだけ接続します。" />
+            <TextBlock Text="見つかったときは知らせるだけで、勝手には入れ替えません"
                        Classes="settingHint indented" />
-            <!--
-                機能追加（1.0.25）: 確認なしの自動更新。既定はオフ。「起動時に更新を確認する」がオフの
-                間は、起動時には確認自体が行われず意味を持たないので無効表示にし、理由をすぐ下に
-                出す（設定画面の他の無効表示、例えば最小化でタスクトレイへ格納する、と同じ作法）。
-                値は変えないので、起動時の確認をオンに戻せば選んでいた状態のまま効く。
-                手動の「今すぐ更新を確認」は、この設定に関わらず常に確認ダイアログを出す。
-                動作の詳細はSettingsViewModel.AutoUpdate.cs・Core/Update/AutoUpdatePolicy.cs参照。
-            -->
-            <CheckBox Classes="settingRow hinted" Content="確認せずに自動で更新する" IsChecked="{Binding UpdateAutoInstall}"
-                      IsEnabled="{Binding IsUpdateAutoInstallAvailable}"
-                      AutomationProperties.Name="確認せずに自動で更新する"
-                      local:HelpTip.Standard="新しいバージョンが見つかったとき、確認ダイアログを出さずに自動でダウンロードして入れ替えます。再起動は勝手にしません。既定はオフです。"
-                      local:HelpTip.Detailed="オンにすると、起動時の更新確認で新しいバージョンが見つかったとき、確認ダイアログを出さずに裏で自動でダウンロードし、検証したうえでファイルを入れ替えます。入れ替えが済んでも再起動は勝手にしません。画面下のステータスバーに「Graft を x.y.z に更新しました」と知らせ、「今すぐ再起動」を押すか、次にGraftを起動したときから新しい版になります（再起動のときは、未保存の変更があれば先に確認します）。配布物の整合性（SHA256）を照合できないとき、更新の確認先を既定から変更しているとき、お使いのOSやフォルダの場所の都合で自分で入れ替えられないときは、自動では進めず、これまでどおりダイアログで確認します。失敗したときはいまのバージョンのまま動作を続け、控えめに知らせます（ログにも理由が残ります）。「今すぐ更新を確認」から確認したときは、この設定に関わらず必ずダイアログで確認します。既定はオフです。「起動時に更新を確認する」がオフのときは確認自体が行われないため、この設定は使えません。" />
-            <TextBlock Text="起動時の確認で新しい版が見つかると、確認せずにダウンロードして入れ替えます（自動で進められないときは確認します）。再起動はしません。"
-                       Classes="settingHint indented" />
-            <TextBlock Text="「起動時に更新を確認する」がオフのため、この設定は使われません。"
-                       Classes="fieldHint" IsVisible="{Binding !IsUpdateAutoInstallAvailable}"
-                       TextWrapping="Wrap" Margin="0,0,0,6" />
             <StackPanel Classes="settingItem">
-                <TextBlock Text="チェック先URL" Classes="settingLabel" />
-                <TextBlock Text="更新を問い合わせる先です。通常は変える必要はありません。" Classes="settingHint" Margin="0,2,0,4" />
+                <TextBlock Text="確認先" Classes="settingLabel" />
+                <TextBlock Text="空欄なら GitHub のリリースです。社内で配る場合は、latest.json の URL（https）か共有フォルダの完全なパスを指定します。"
+                           Classes="settingHint" Margin="0,2,0,4" TextWrapping="Wrap" />
                 <TextBox Text="{Binding UpdateCheckUrl, UpdateSourceTrigger=LostFocus}"
+                         Watermark="空欄: GitHub のリリース"
+                         IsEnabled="{Binding IsUpdateSourceEditable}"
                          local:TextBoxCommitBehavior.CommitOnEnter="True"
-                         AutomationProperties.Name="更新のチェック先URL"
-                         local:HelpTip.Standard="更新の確認先（GitHub Releases API）です。どこへ通信しているかをここで確認・変更できます。"
-                         local:HelpTip.Detailed="更新の確認で問い合わせるGitHub Releases APIのURLです。既定はGraft本体のリポジトリ（https://api.github.com/repos/Yu5rin/Graft/releases/latest）で、通常は変更する必要はありません。「どこへ通信するのか」をコードに隠さず、ここで確認・変更できるようにしています。HTTPS以外のURLへは通信しません。" />
+                         AutomationProperties.Name="更新の確認先"
+                         local:HelpTip.Standard="更新を問い合わせる先です。空欄なら GitHub のリリースです。"
+                         local:HelpTip.Detailed="使えるのは、空欄（GitHub のリリース）、https で始まる latest.json の URL（フォルダを指定すると latest.json を補います）、\\server\share\Graft や C:\Graft\updates のような完全なフォルダのパスです。http と相対パスは使えません。配布物は SHA256 で照合してから入れ替えます。" />
+                <TextBlock Text="{Binding UpdateSourceError}" Classes="fieldHint" Foreground="{DynamicResource StateError}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           IsVisible="{Binding UpdateSourceError, Converter={x:Static local:Converters.NotNull}}"
+                           AutomationProperties.Name="確認先の入力の誤り" />
             </StackPanel>
             <StackPanel Orientation="Horizontal">
-                <Button Content="今すぐ更新を確認" Command="{Binding CheckForUpdateNowCommand}"
-                        AutomationProperties.Name="今すぐ更新を確認"
-                        local:HelpTip.Standard="今すぐGitHubへ問い合わせて、新しいバージョンが無いか確認します。"
-                        local:HelpTip.Detailed="「起動時に更新を確認する」がオフでも、また自己再起動の直後であっても、押した瞬間に必ずGitHubへ問い合わせます。新しいバージョンが見つかった場合はダイアログで案内し、同意した場合のみダウンロードへ進みます（「確認せずに自動で更新する」をオンにしていても、ここから確認したときは必ずダイアログで確認します）。" />
-                <Button Content="中断" Command="{Binding CancelUpdateDownloadCommand}" Margin="8,0,0,0"
-                        IsVisible="{Binding IsUpdateDownloading}"
-                        AutomationProperties.Name="更新のダウンロードを中断"
-                        local:HelpTip.Standard="ダウンロード中の更新ファイルの取得を中断します。" />
+                <Button Content="今すぐ確認" Command="{Binding CheckForUpdateNowCommand}"
+                        AutomationProperties.Name="今すぐ確認"
+                        local:HelpTip.Standard="いま確認先へ問い合わせます。新しい版があれば、入れ替えるかを尋ねます。" />
+                <Button Content="ログのフォルダを開く" Command="{Binding OpenLogsFolderCommand}" Margin="8,0,0,0"
+                        AutomationProperties.Name="更新のログのフォルダを開く"
+                        local:HelpTip.Standard="更新の記録（日付のログと update.log）があるフォルダを開きます。" />
             </StackPanel>
-            <ProgressBar Value="{Binding UpdateProgressPercent}" Minimum="0" Maximum="100" Height="4" Margin="0,8,0,0"
-                         IsVisible="{Binding IsUpdateDownloading}"
-                         AutomationProperties.Name="更新のダウンロード進捗" />
             <TextBlock Text="{Binding UpdateStatusMessage}" Classes="fieldHint" TextWrapping="Wrap" Margin="0,8,0,16"
                        IsVisible="{Binding UpdateStatusMessage, Converter={x:Static local:Converters.NotNull}}"
                        AutomationProperties.Name="更新の状況" />

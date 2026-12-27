@@ -379,7 +379,7 @@ public sealed partial class EditorPaneViewModel : ObservableObject
     /// 保存（開いていたタブの記憶）を空にしないよう、ここではタブを閉じず確認と保存だけを行う）。
     /// 保存に失敗したタブがあれば、編集を残すため false（終了しない）。
     /// </summary>
-    public async Task<bool> ConfirmSaveBeforeExitAsync()
+    public async Task<bool> ConfirmSaveBeforeExitAsync(bool forUpdate = false)
     {
         var names = UnsavedDocumentNames();
         if (names.Count == 0) return true;
@@ -387,17 +387,25 @@ public sealed partial class EditorPaneViewModel : ObservableObject
         var list = string.Join("、", names.Take(5)) + (names.Count > 5 ? $" ほか{names.Count - 5}件" : string.Empty);
         var choice = await _dialogs.ConfirmThreeWayAsync(
             "変更の保存",
-            $"保存されていない変更があります（{list}）。終了する前に保存しますか？",
-            "保存して終了", "保存せずに終了").ConfigureAwait(true);
+            forUpdate
+                ? $"保存されていない変更があります（{list}）。更新すると Graft は再起動します。先に保存しますか？"
+                : $"保存されていない変更があります（{list}）。終了する前に保存しますか？",
+            forUpdate ? "保存して更新" : "保存して終了", forUpdate ? "保存せずに更新" : "保存せずに終了").ConfigureAwait(true);
         if (choice is null) return false;
         if (choice == false) return true;
 
         var saved = await SaveAllAsync().ConfigureAwait(true);
         if (saved.IsSuccess) return true;
 
-        await _dialogs.ShowMessageAsync("保存に失敗しました", "ファイルの保存に失敗したため、終了を中止します。").ConfigureAwait(true);
+        await _dialogs.ShowMessageAsync("保存に失敗しました", forUpdate ? "ファイルの保存に失敗したため、更新を中止します。" : "ファイルの保存に失敗したため、終了を中止します。").ConfigureAwait(true);
         return false;
     }
+
+    /// <summary>未保存の文書の内容を表す文字列（更新のダウンロードの間に編集が変わったかを調べる）。</summary>
+    public string DescribeUnsavedContents()
+        => string.Join("\n", DocumentTabs.Where(t => t.IsModified).Select(t =>
+            t.Session.FullPath + ":" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(t.Session.Document.Text)))));
 
     /// <summary>7章の適用後に、書き換わったファイルのタブを再読込する（4.8）。</summary>
     public Task ReloadIfOpenAsync(IEnumerable<string> fullPaths) => _manager.ReloadIfOpenAsync(fullPaths);

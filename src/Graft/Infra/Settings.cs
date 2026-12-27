@@ -240,43 +240,20 @@ public sealed record VbaSettings
 }
 
 /// <summary>
-/// 自動更新設定（機能追加）。仕様書の改定に伴う追加。GitHub Releases（<see cref="CheckUrl"/>）への
-/// 通信は、起動時1日1回まで（前回確認からの経過時間は設定ファイルではなく
-/// <see cref="Graft.Core.Update.UpdateCheckStateStore"/>がexeと同じ階層のupdate-check.jsonへ
-/// 別途持つ。<see cref="Infra.AppPaths.UpdateCheckStateFilePath"/>参照）と、
-/// 「今すぐ更新を確認」ボタンでの手動実行時にのみ発生する。それ以外の外部通信は行わない。
+/// 更新の設定。外部（確認先）への通信は、起動時の確認（<see cref="CheckOnStartup"/>がオンのとき）と
+/// 「今すぐ確認」・「今すぐ更新」でだけ発生する。管理者の Graft.update.json があれば、そちらが優先する。
 /// </summary>
 public sealed record UpdateSettings
 {
-    /// <summary>起動時に更新を確認するか。既定オン。オフでも「今すぐ更新を確認」は使える。</summary>
+    /// <summary>起動時に更新を確認するか。既定オン。見つかっても知らせるだけで、勝手には入れ替えない。</summary>
     public bool CheckOnStartup { get; init; } = true;
 
     /// <summary>
-    /// 新しい版が見つかったとき、確認ダイアログを出さずに裏でダウンロード・検証・入れ替えまで
-    /// 進めるか。<b>既定はオフ</b>（機能追加 1.0.25）。
-    ///
-    /// 【既定をオフにした理由】 確認なしの入れ替えは「利用者が見ていない場面で実行ファイルを
-    /// 書き換える」操作であり、これまでの「同意したときだけ更新する」（かつ「無断でダウンロード
-    /// されることはない」とHelpTipで案内している）という約束を変える。明示的にオンにした人だけが
-    /// 対象になるようにする。settings.jsonにこの項目が無い（1.0.24以前から引き継いだ）場合も
-    /// init既定値のfalseで読めるため、更新しただけで挙動が変わることはない。
-    ///
-    /// 【オンでも従来の確認ダイアログに戻す場合】 SHA256を照合できない・自分で入れ替えられない
-    /// OS／置き場所・更新確認先が既定から変更されている・プレリリースや現在以下の版、の各場合。
-    /// 判断は<see cref="Graft.Core.Update.AutoUpdatePolicy"/>に集めてある。
-    /// 「起動時に更新を確認する」（<see cref="CheckOnStartup"/>）がオフなら起動時には確認自体が
-    /// 行われないため、この設定は意味を持たない（手動の「今すぐ更新を確認」は、この設定に関わらず
-    /// 常に確認ダイアログを出す）。
+    /// 更新の確認先。空欄（既定）は GitHub のリリース。https の latest.json の URL、共有フォルダの完全な
+    /// パスも指定できる（<see cref="Graft.Core.Update.UpdateSource"/>）。
+    /// 項目名は 1.3.x の settings.json をそのまま引き継ぐため checkUrl のまま。
     /// </summary>
-    public bool AutoInstall { get; init; } = false;
-
-    /// <summary>
-    /// 更新確認先URL（GitHub ReleasesのAPIエンドポイント）。既定はGraft本体のリポジトリ。
-    /// コードへ直書きせずここへ持たせているのは、将来配布リポジトリを移した場合に設定変更だけで
-    /// 追従できるようにするためと、「どこへ通信するのか」を利用者が設定画面から確認・変更できる
-    /// ようにするため。
-    /// </summary>
-    public string CheckUrl { get; init; } = Graft.Core.Update.UpdateHostPolicy.DefaultCheckUrl;
+    public string CheckUrl { get; init; } = "";
 }
 
 /// <summary>コードエディタ設定（v2.0 仕様書15章・4章）。</summary>

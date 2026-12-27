@@ -141,6 +141,15 @@ public partial class SettingsWindow : Window
         };
     }
 
+    /// <summary>
+    /// 更新のために閉じる。保存の確認と保留中の保存は、ダウンロードの前に済んでいる。
+    /// </summary>
+    internal void CloseForUpdate()
+    {
+        _closeApproved = true;
+        Close();
+    }
+
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         if (_closeApproved) return; // 確定済みの本物のClose呼び出しなのでそのまま閉じさせる

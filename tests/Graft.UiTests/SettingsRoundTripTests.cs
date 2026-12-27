@@ -17,8 +17,8 @@ namespace Graft.UiTests;
 /// 読み込みと書き出しで値の形が変わる項目があれば、ここで差として表れる。
 /// 保存を走らせるために使う ShowPreview は、値を反転して元に戻すだけで、最終値は変わらない。
 ///
-/// 自動更新の確認先URL（update.checkUrl）だけは、配布元として許可された URL でないと
-/// 読み込み時に既定へ戻される（UpdateHostPolicy）ため、既定のままにしている。
+/// 自動更新の確認先URL（update.checkUrl）だけは、解釈できる値でないと
+/// 読み込み時に既定へ戻されるため、既定のままにしている。
 /// </summary>
 public class SettingsRoundTripTests : IDisposable
 {
@@ -112,7 +112,7 @@ public class SettingsRoundTripTests : IDisposable
         CloseBehavior = "tray",
         LaunchAtStartup = true,
         MinimizeToTray = true,
-        Update = new UpdateSettings { CheckOnStartup = false, AutoInstall = true },
+        Update = new UpdateSettings { CheckOnStartup = false, CheckUrl = "https://intra.example/graft/latest.json" },
         // Excel VBA 連携（docs/仕様書_VBA連携.md 8章）。設定画面にはまだ編集欄が無いが、
         // 別の項目の保存で値が既定へ戻らないこと（BuildSettingsFromFields の持ち回り）を、
         // 全項目の往復の中でも固定する。CallTimeoutMs は ComTimeoutMs 以上でなければ読み込みで戻される。

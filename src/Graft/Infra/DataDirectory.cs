@@ -260,7 +260,7 @@ public static class DataDirectoryMigrator
         yield return paths.OnboardingMarkerFilePath;
         yield return paths.WindowLayoutFilePath;
 
-        // 1.0.26: 更新確認の内部状態もデータ保存先に置く（AppPaths.UpdateCheckStateFilePath参照）。
+        // 1.0.26: 更新確認の内部状態もデータ保存先に置く（1.4.0 からは書かないが、残っていれば運ぶ）（AppPaths.UpdateCheckStateFilePath参照）。
         // 以前はここに挙げ忘れていて、保存先の移行で取り残されていた。
         yield return paths.UpdateCheckStateFilePath;
     }

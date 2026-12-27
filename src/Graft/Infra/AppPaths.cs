@@ -119,14 +119,8 @@ public sealed class AppPaths
     public string LogsDirectory => Path.Combine(BaseDirectory, "logs");
 
     /// <summary>
-    /// 自動更新（機能追加）: 前回の更新確認日時（<see cref="Graft.Core.Update.UpdateCheckState"/>）の
-    /// 保存先。settings.json（利用者が編集しうる設定本体）とは別ファイルにしているのは、
-    /// 「JSON直接編集タブ」やエクスポート/インポートの対象を増やしたくないため
-    /// （settings.jsonはUpdateSettings.CheckOnStartup/AutoInstall/CheckUrlのみを持ち、こちらは内部状態）。
-    /// 他の内部状態（queue.json・layout.json）と同じくデータ保存先に平置きする。
-    /// 1.0.26 から、ポータブル運用ではこれも data フォルダに入る。exe のフォルダごとコピーする
-    /// 引っ越しで一緒に移ってよく（前回確認日時は引っ越し先でも意味がある）、
-    /// データ保存先に依存してはいけない理由も無いため、exe の横には残さない。
+    /// 1.3.x までが前回の更新確認の記録を置いていたファイル。1.4.0 からは書きも読みもしないが、
+    /// データ保存先の移動では、ほかのファイルと一緒に運べるように場所を残している。
     /// </summary>
     public string UpdateCheckStateFilePath => Path.Combine(BaseDirectory, "update-check.json");
 

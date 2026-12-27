@@ -379,47 +379,31 @@ public sealed class SettingsStore
         => s with { TimeoutSec = NormalizeIntRange(s.TimeoutSec, 1, 3600, 120, "hooks.timeoutSec", issues, context) };
 
     /// <summary>
-    /// 異常系点検「中」2件目の対応: 自動更新の確認先URL（<see cref="UpdateSettings.CheckUrl"/>）は
-    /// 従来検証対象に入っておらず、実測で空文字を設定しても警告0件でそのまま採用され、
-    /// 実際に更新確認を行うと<see cref="Graft.Core.Update.GitHubReleaseFeed.GetLatestReleaseAsync"/>が
-    /// 空URLで黙ってnullを返すため「更新の確認に失敗しました」としか出ず、原因（URLが空である
-    /// こと）が利用者に伝わらなかった。ここで「空でない」「絶対URL」「スキームがhttps」を
-    /// 検証し、どれに違反したかが分かる日本語のDetailを出す。https以外（http等）を弾くのは、
-    /// 更新確認の応答（ダウンロードURLを含む）が平文でやり取りされる経路を設定画面から
-    /// 作れてしまうことを防ぐため（実行ファイルの差し替えに繋がりうる通信のため、
-    /// 他の設定項目より厳しく見る）。
+    /// 更新の確認先は、空欄（GitHub）・https の URL・フォルダの完全なパスだけを受け付ける
+    /// （http と相対パスは、途中で書き換えられたり別の場所を指したりするので断る）。
     /// </summary>
     private static UpdateSettings ValidateUpdate(UpdateSettings s, List<GraftIssue> issues, ValidationContext context)
-        => s with { CheckUrl = NormalizeCheckUrl(s.CheckUrl, new UpdateSettings().CheckUrl, issues, context) };
+        => s with { CheckUrl = NormalizeCheckUrl(s.CheckUrl, issues, context) };
 
-    private static string NormalizeCheckUrl(
-        string? value, string fallback, List<GraftIssue> issues, ValidationContext context)
+    private static string NormalizeCheckUrl(string? value, List<GraftIssue> issues, ValidationContext context)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        var text = value?.Trim() ?? "";
+
+        // 1.3.x の既定値は「空欄（既定）」と同じ。画面には空欄で見せる。
+        if (string.Equals(text, Core.Update.UpdateSource.LegacyDefaultCheckUrl, StringComparison.OrdinalIgnoreCase)) return "";
+
+        try
+        {
+            Core.Update.UpdateSource.Parse(text);
+            return text;
+        }
+        catch (FormatException ex)
         {
             issues.Add(GraftIssue.Of(ErrorCode.E404,
-                detail: DescribeInvalid("update.checkUrl が空です。", context, $"既定値 \"{fallback}\" を使用します。"),
+                detail: DescribeInvalid($"update.checkUrl: {ex.Message}", context, "既定の確認先（GitHub）を使用します。"),
                 severity: Severity.Warning));
-            return fallback;
+            return "";
         }
-
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
-        {
-            issues.Add(GraftIssue.Of(ErrorCode.E404,
-                detail: DescribeInvalid($"update.checkUrl の値 \"{value}\" は絶対URLではありません。", context, $"既定値 \"{fallback}\" を使用します。"),
-                severity: Severity.Warning));
-            return fallback;
-        }
-
-        if (uri.Scheme != Uri.UriSchemeHttps)
-        {
-            issues.Add(GraftIssue.Of(ErrorCode.E404,
-                detail: DescribeInvalid($"update.checkUrl のスキーム \"{uri.Scheme}\" はhttpsである必要があります。", context, $"既定値 \"{fallback}\" を使用します。"),
-                severity: Severity.Warning));
-            return fallback;
-        }
-
-        return value;
     }
 
     /// <summary>

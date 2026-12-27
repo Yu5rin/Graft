@@ -27,7 +27,7 @@ public static class NetworkEnvironmentLog
     /// <summary>
     /// <paramref name="url"/>への通信がプロキシを経由するかどうかを、
     /// <see cref="HttpClient.DefaultProxy"/>（.NETがOSのプロキシ設定・PACファイルから
-    /// 解決した既定のプロキシ）から調べて説明文にする。<see cref="GitHubReleaseFeed"/>が
+    /// 解決した既定のプロキシ）から調べて説明文にする。<see cref="UpdateTransport"/>が
     /// 使うHttpClientも既定のハンドラを使う限りこのプロキシ設定に従うため、実際の通信経路と
     /// 一致する。
     /// </summary>

@@ -129,6 +129,7 @@
                             <Binding ElementName="ProjectComboBox" Path="Bounds.Width" />
                             <Binding ElementName="SettingsButton" Path="Bounds.Width" />
                             <Binding ElementName="ShortcutsButton" Path="Bounds.Width" />
+                            <Binding ElementName="UpdateAvailableButton" Path="Bounds.Width" />
                         </MultiBinding>
                     </ScrollViewer.MaxWidth>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
@@ -222,6 +223,17 @@
                             Orientation="Horizontal"
                             Spacing="2"
                             VerticalAlignment="Center">
+
+                    <!-- 起動時や手動の確認で新しい版が見つかったときだけ出る、控えめなボタン。押すと小窓で尋ねる。 -->
+                    <Button x:Name="UpdateAvailableButton"
+                            Command="{Binding ShowUpdateCommand}"
+                            Content="{Binding AvailableUpdateText}"
+                            IsVisible="{Binding HasAvailableUpdate}"
+                            AutomationProperties.Name="{Binding AvailableUpdateText}"
+                            Classes="subtle" BorderThickness="0"
+                            Foreground="{DynamicResource Accent}"
+                            VerticalAlignment="Center"
+                            views:HelpTip.Standard="新しい版の内容を確かめて、更新するかを選べます。" />
 
                     <Button x:Name="SettingsButton"
                             Command="{Binding Graft.OpenSettingsCommand}"

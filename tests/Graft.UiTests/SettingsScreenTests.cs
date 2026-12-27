@@ -233,7 +233,7 @@ public sealed class SettingsScreenTests : IDisposable
 
     // ---- 5. 更新とバージョン情報 ----
 
-    [AvaloniaFact(DisplayName = "更新とバージョン情報: 2つの切り替えに説明があり、見出しは他のタブと同じ書式")]
+    [AvaloniaFact(DisplayName = "更新とバージョン情報: 切り替えに説明があり、見出しは他のタブと同じ書式")]
     public async Task バージョン情報の書式()
     {
         var (_, _, window) = await OpenAsync("更新とバージョン情報");
@@ -242,10 +242,9 @@ public sealed class SettingsScreenTests : IDisposable
 
         texts.Where(t => t.Classes.Contains("sectionHeading")).Select(t => t.Text)
             .Should().Equal("更新", "ログ", "使用ライブラリのライセンス表記");
-        texts.Should().Contain(t => t.Classes.Contains("settingHint") && t.Text!.StartsWith("Graft を起動するたびに"));
-        texts.Should().Contain(t => t.Classes.Contains("settingHint") && t.Text!.StartsWith("起動時の確認で新しい版が見つかると"));
+        texts.Should().Contain(t => t.Classes.Contains("settingHint") && t.Text == "見つかったときは知らせるだけで、勝手には入れ替えません");
 
-        var button = Visuals<Button>(view).Single(b => Equals(b.Content, "今すぐ更新を確認"));
+        var button = Visuals<Button>(view).Single(b => Equals(b.Content, "今すぐ確認"));
         var heading = texts.Single(t => t.Text == "ログ");
         var gap = heading.TranslatePoint(default, view)!.Value.Y - button.TranslatePoint(new Point(0, button.Bounds.Height), view)!.Value.Y;
         gap.Should().BeGreaterThanOrEqualTo(12, "「ログ」の見出しがボタンに接しないこと");

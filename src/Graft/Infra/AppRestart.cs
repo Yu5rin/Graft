@@ -86,8 +86,7 @@ public static class AppRestart
 
     /// <summary>
     /// 実行ファイルが実際に置かれているフォルダを解決する。自己更新のインストール先
-    /// （<see cref="Graft.ViewModels.SettingsViewModel"/>の更新機能、その先の
-    /// <see cref="Graft.Core.Update.UpdateInstallPipeline"/>・<see cref="Graft.Core.Update.SelfUpdateInstaller"/>）が
+    /// （<see cref="Graft.ViewModels.SettingsViewModel"/>の更新機能と、適用する役へ渡す導入先）が
     /// このクラスの自己再起動と全く同じ実行ファイルパス解決（<see cref="TryResolveExecutablePath"/>、
     /// つまり<see cref="Environment.ProcessPath"/>）を必ず共有するための公開口。
     ///
@@ -97,8 +96,7 @@ public static class AppRestart
     /// 場所とは別物であり、「設定画面からデータ保存先をユーザーフォルダへ移動」した
     /// 環境では両者が食い違う。ポータブル運用（両者が一致する）では発覚しないまま、
     /// 移行済み環境でだけ「Graft.exe を退避できませんでした: Could not find file」で
-    /// 自動更新が必ず失敗する不具合を引き起こした（実機報告・tests/Graft.Tests/
-    /// UpdateInstallDirectoryRegressionTests.cs参照）。
+    /// 自動更新が必ず失敗する不具合を引き起こした（実機報告）。
     ///
     /// 実行ファイルの場所は、<see cref="Environment.ProcessPath"/>（単一ファイル発行では
     /// <see cref="System.Reflection.Assembly.Location"/>が空になるため使えず、これが

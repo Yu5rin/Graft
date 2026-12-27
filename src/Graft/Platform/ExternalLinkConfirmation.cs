@@ -7,9 +7,8 @@ namespace Graft.Platform;
 /// 【何が問題だったか】 <see cref="IExternalLinkLauncher"/>の実装（<c>WindowsExternalLinkLauncher</c>）は
 /// <c>UseShellExecute = true</c>でURL文字列をそのままシェルへ渡す。ShellExecuteは
 /// <c>https://</c>のような通常のURLだけでなく、渡し方次第ではローカルファイルパスや
-/// レジストリに登録された任意のプロトコルハンドラも解決してしまいうる。GitHub Releases API
-/// の応答（<c>html_url</c>）は通信経路や配布元の設定（<see cref="Core.Update.UpdateHostPolicy"/>
-/// 参照）次第で信頼できない値になりうるため、開く前に「絶対URIとして解釈できるか」
+/// レジストリに登録された任意のプロトコルハンドラも解決してしまいうる。配布元の URL は
+/// 利用者や管理者の設定次第で信頼できない値になりうるため、開く前に「絶対URIとして解釈できるか」
 /// 「スキームがhttpsか」を検査し、かつ利用者が実際に開く前にURL全文を確認できるようにする。
 ///
 /// 【既存の流儀との統一】 悪意あるMarkdownファイルからの外部リンク（<see

@@ -331,6 +331,80 @@ public sealed class AvaloniaDialogService : IDialogService
         return tcs.Task;
     }
 
+    public Task<UpdateOfferChoice> ShowUpdateOfferAsync(UpdateOffer offer)
+    {
+        var window = BuildShell("新しい版があります", out var body);
+        var message = $"いまの版：{offer.CurrentVersion}　新しい版：{offer.NewVersion}";
+        if (!string.IsNullOrWhiteSpace(offer.Notes)) message += $"{Environment.NewLine}{Environment.NewLine}{offer.Notes.Trim()}";
+        message += $"{Environment.NewLine}{Environment.NewLine}" + (offer.CannotInstallReason
+            ?? "ダウンロードして照合（SHA256）してから入れ替え、Graft を再起動します。設定やデータはそのまま残ります。");
+        AddMessage(body, message);
+
+        var tcs = new TaskCompletionSource<UpdateOfferChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var buttons = AddButtonRow(body);
+        var canInstall = offer.CannotInstallReason is null;
+
+        Button Add(string label, UpdateOfferChoice choice, bool isDefault, bool isCancel)
+        {
+            var button = CreateButton(label, isDefault, isCancel);
+            button.Click += (_, _) => Complete(window, tcs, choice);
+            buttons.Children.Add(button);
+            return button;
+        }
+
+        var primary = canInstall
+            ? Add("今すぐ更新", UpdateOfferChoice.Install, isDefault: true, isCancel: false)
+            : Add("配布元を開く", UpdateOfferChoice.OpenPage, isDefault: true, isCancel: false);
+        Add("あとで", UpdateOfferChoice.Later, isDefault: false, isCancel: true);
+        if (canInstall) Add("配布元を開く", UpdateOfferChoice.OpenPage, isDefault: false, isCancel: false);
+        NotifyButtonRowBuiltForTests(window, buttons);
+
+        window.Loaded += (_, _) => primary.Focus();
+        window.Closed += (_, _) => tcs.TrySetResult(UpdateOfferChoice.Later);
+        ShowModal(window);
+        return tcs.Task;
+    }
+
+    public IUpdateProgressDialog ShowUpdateProgress(string message)
+    {
+        var window = BuildShell("更新しています", out var body);
+        AddMessage(body, message);
+        var bar = new ProgressBar { Minimum = 0, Maximum = 1, Margin = new Thickness(0, 16, 0, 0), IsIndeterminate = true };
+        AutomationProperties.SetName(bar, "更新の進み具合");
+        body.Children.Add(bar);
+        var dialog = new UpdateProgressDialog(window, bar);
+        ShowModal(window);
+        return dialog;
+    }
+
+    /// <summary>閉じる操作（×・Alt+F4）はすべて取り消し、<see cref="Dispose"/>からだけ閉じる。</summary>
+    private sealed class UpdateProgressDialog : IUpdateProgressDialog
+    {
+        private readonly Window _window;
+        private readonly ProgressBar _bar;
+        private bool _closing;
+
+        public UpdateProgressDialog(Window window, ProgressBar bar)
+        {
+            _window = window;
+            _bar = bar;
+            window.Closing += (_, e) => e.Cancel = !_closing;
+        }
+
+        public void Report(double fraction)
+        {
+            // 取得が終わったあとの照合・展開は進み具合が分からないので、動き続ける表示にする。
+            _bar.IsIndeterminate = fraction >= 1;
+            _bar.Value = fraction;
+        }
+
+        public void Dispose()
+        {
+            _closing = true;
+            _window.Close();
+        }
+    }
+
     /// <summary>
     /// ダイアログの外枠を組み立てる。背景・文字色はすべてテーマトークンへ<c>DynamicResource</c>で
     /// バインドし、ハードコードした色は使わない（附録A.5）。

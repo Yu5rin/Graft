@@ -49,7 +49,7 @@
 # 【配布物の形は tools/New-Release.ps1 と揃える（自動更新の前提。2026-09-25 修正）】
 # アプリの自動更新は、添付ファイルと書庫の中身について次を前提にしている。
 #   - 名前は Graft-<タグから先頭の v を除いた版>-win-x64.zip / -linux-x64.tar.gz
-#     （src/Graft/Core/Update/UpdatePlatformPolicy.cs の BuildAssetFileName。GitHub API に
+#     （src/Graft/Core/Update/UpdateSource.cs の AssetFileName。GitHub API に
 #     届かないときは、この規則でダウンロードURLを組み立てる）
 #   - Windows 版の zip の中身は src/Graft/Core/Update/UpdateFiles.cs の RequiredFileNames
 #     の6ファイルと過不足なく一致する（1つでも欠けたり余計なものがあると、更新を中止する）
@@ -59,7 +59,7 @@
 # API に届かないときの自動更新では404になり、API で添付が見つかっても中身の検査で
 # 「必要なファイルが不足」として必ず中止されていた。v1.0.2 以降の実際のリリースは
 # tools/New-Release.ps1 で作られており、そちらの形（v なしの名前、書庫のトップは Graft/）に
-# 合わせて直した。tests/Graft.Tests/UpdatePlatformPolicyTests.cs がこのファイルを読んで、
+# 合わせて直した。tests/Graft.Tests/ReleasePackagingTests.cs がこのファイルを読んで、
 # 名前の付け方と中身の一覧が自動更新の前提から外れていないことを確かめている。
 name: リリース
 
@@ -206,16 +206,10 @@ jobs:
       # Graft-<版>-linux-x64.tar.gz.sha256）を、上で検査を終えた実物の書庫から作ってリリースに
       # 添付する。中身は sha256sum と同じ書式の1行（<64桁の小文字16進>  <ファイル名>）。
       #
-      # 【なぜ添付するか（実機不具合対応、v1.0.28）】 アプリの自動更新は SHA256 を GitHub API の
-      # 添付の digest から読むが、API は未認証だと1時間60回（IP アドレス単位）の上限があり、
-      # 社内ネットワークのように通信口を共有していると上限に当たって digest が取れない。
-      # その場合、以前は SHA256 の照合を省いて更新していた（確認なしの自動更新も働かなかった）。
-      # このファイルは API ではなく releases/download/ 配下の通常のダウンロードで取れるため
-      # 回数上限の対象外で、アプリはここから照合値を取って照合する
-      # （src/Graft/Core/Update/HttpChecksumFileSource.cs、Sha256Verifier.ParseChecksumFile）。
-      # アプリは「1行・64桁の16進・ファイル名が書庫名と一致」のものだけを使うので、書式
-      # （sha256sum の出力そのまま）と名前（書庫名 + .sha256）を変えないこと。
-      # 作った直後に sha256sum -c で書庫と突き合わせて確かめ、食い違えばここで止める。
+      # 【なぜ添付するか】 アプリの自動更新は、この照合値と一致しない配布物を入れない。無いと更新は知らされない
+      # （src/Graft/Core/Update/UpdateChecker.cs。1.3.x の版も、API で digest が取れないときにこれを使う）。
+      # アプリは「64桁の16進・ファイル名が書庫名と一致」のものだけを使うので、書式（sha256sum の出力そのまま）と
+      # 名前（書庫名 + .sha256）を変えないこと。作った直後に sha256sum -c で突き合わせ、食い違えばここで止める。
       - name: 照合値ファイルを作る
         env:
           VERSION: ${{ steps.ver.outputs.version }}
@@ -231,6 +225,25 @@ jobs:
               exit 1
             fi
           done
+
+      # 社内の Web サーバーや共有フォルダで配る場合の目録。アプリの確認先にこのファイルの置き場所を指定する
+      # （src/Graft/Core/Update/UpdateFeedLogic.cs の ForManifest が読む）。zip と一緒に同じ場所へ置く。
+      # 導入・削除のスクリプトは、zip の中には入れない（1.3.x の更新処理は zip の中身が6ファイルでないと
+      # 更新を中止する）ので、別の添付にする。
+      - name: latest.json を作る
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 - "Graft-${VERSION}-win-x64.zip" <<'PY'
+          import json, os, sys
+          name = sys.argv[1]
+          sha = open(name + '.sha256', encoding='ascii').read().split()[0]
+          data = {'version': os.environ['VERSION'], 'file': name, 'sha256': sha, 'notes': ''}
+          with open('latest.json', 'w', encoding='utf-8') as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          PY
+          cat latest.json
 
       # リリース本文は「## 変更点」と「## ダウンロード」の2節だけにし、最後に README への
       # 案内を1行置く（インストール・更新・機能の説明は README に置き、リリースごとに
@@ -292,4 +305,8 @@ jobs:
             Graft-${{ steps.ver.outputs.version }}-linux-x64.tar.gz
             Graft-${{ steps.ver.outputs.version }}-win-x64.zip.sha256
             Graft-${{ steps.ver.outputs.version }}-linux-x64.tar.gz.sha256
+            latest.json
+            tools/Install-Graft.ps1
+            tools/Uninstall-Graft.ps1
+          fail_on_unmatched_files: true
           body_path: release-body.md

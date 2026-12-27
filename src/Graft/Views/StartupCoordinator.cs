@@ -49,6 +49,9 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
     // 扱われる）にとって安全な既定値。
     private bool _isRestartLaunch;
 
+    /// <summary>更新した直後の起動なら元の版（起動引数 --updated-from）。</summary>
+    public string? UpdatedFromVersion { get; set; }
+
     // 機能改善（Ctrl+マウスホイールでの文字サイズ変更の永続化）: 従来は設定画面を開くたびに
     // 使い捨てのSettingsViewModelを生成していたが（OpenSettings参照）、ホイール操作は設定画面を
     // 開いていない間にも起こりうる。ホイール操作からも設定画面の入力欄（EditorFontSizeText）と
@@ -204,7 +207,7 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
         await ReportPortableDataOutcomeAsync(dialogService).ConfigureAwait(true);
 
         // 機能追加（自動更新）: 前回の自動更新で残った*.old（旧ファイルの退避、
-        // Core.Update.SelfUpdateInstaller参照）を掃除する。指示書の設計どおり
+        // Core.Update.FolderInstaller参照）を掃除する。指示書の設計どおり
         // 「次回起動時に.oldを削除する」。対象はUpdateFiles.RequiredFileNamesに列挙された
         // 配布物ファイルの.old版のみで、settings.json等の利用者データには一切触れない。
         // 削除に失敗しても起動は継続する（次回起動時に再試行される）ため、ここも他の
@@ -212,7 +215,7 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
         //
         // 【不具合修正（v1.0.11・実機報告「フォルダの中が.oldで溢れる」）】以前はここで
         // _appPaths.BaseDirectory（settings.json等の"データ保存先"）を渡していたが、.oldは
-        // 実行ファイルの隣（Core.Update.SelfUpdateInstallerがGraft.exe等をリネームする場所）に
+        // 実行ファイルの隣（1.3.x の更新がGraft.exe等をリネームした場所）に
         // できる。「設定画面からデータ保存先をユーザーフォルダへ移動」した環境ではこの2つが
         // 食い違い、.oldが永久に掃除されない不具合を引き起こしていた。これはPR #41で修正した
         // 自動更新のインストール先の取り違え（Infra.AppRestart.TryResolveExecutableDirectoryの
@@ -232,7 +235,7 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
         // 機能追加（v1.0.12・利用者からの指摘「ダウンロードした一時ファイルは削除されているか」）:
         // 自動更新のダウンロード中にGraftが強制終了・クラッシュすると、一時作業フォルダ
         // （%TEMP%\GraftUpdate\<GUID>\。50MB超のZIPを含みうる）が掃除されずに残り続ける
-        // （UpdateInstallPipeline.RunAsyncのfinallyはプロセスが生きている間しか働かないため）。
+        // （ダウンロード中の後始末はプロセスが生きている間しか働かず、適用する役は自分の作業フォルダを消せないため）。
         // 上の.old掃除と同じ「次回起動時に掃除する」方針で、ここでまとめて後始末する。
         // 実行中の更新（別プロセスが今まさに使っている作業フォルダ）を誤って消さないための
         // 安全策はPendingUpdateWorkDirCleanupのクラスコメント参照（既定24時間以上前に
@@ -343,16 +346,7 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
         _settingsViewModel.HotkeySuspender = SuspendHotkeys;
         await _settingsViewModel.InitializeAsync().ConfigureAwait(true);
 
-        // 機能追加（自動更新）: 「更新の準備ができました」ダイアログの「今すぐ再起動」から
-        // 発火するRestartRequestedを、データ保存先移行の「再起動」ボタンと同じ経路
-        // （Graft.App.RequestRestart）へつなぐ。SettingsWindow.axaml.cs側にも同じ配線が
-        // あるが、それはウィンドウを開いている間しか有効でない購読であり、起動時の自動確認
-        // （設定画面を一度も開いていない状態でも発火しうる）を取りこぼさないよう、常駐する
-        // SettingsViewModelの生存期間ぶんここで購読しておく。App.RequestRestart自体は
-        // 二重要求を防ぐガードを持つため、SettingsWindowを開いていたときの重複購読と鉢合わせても
-        // 実害はない。
-        // 理由（データ保存先の移行か、自動更新のインストール後か）はイベントが運んでくる。
-        // この購読は両方の経路のイベントを受け取るので、ここで固定の理由を渡してはいけない。
+        // 「再起動」ボタンから発火する RestartRequested を、データ保存先移行と同じ経路で扱う。
         _settingsViewModel.RestartRequested += (_, e) =>
         {
             if (Avalonia.Application.Current is App app) app.RequestRestart(e.Reason);
@@ -370,17 +364,6 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
             dialogService, _ui, OpenSettings, _platform.Trash);
         var mainViewModel = shellViewModel.Graft;
         _shellViewModel = shellViewModel;
-
-        // 機能追加（自動更新）: 更新の再起動前に未保存の編集を確認する差し替え口
-        // （SettingsViewModel.Update.csのConfirmUnsavedDocumentsAsyncコメント参照）。
-        // SettingsViewModelはShellViewModelより先に生成されるためコンストラクタでは渡せず、
-        // ここで生成後に設定する。既存のプロジェクト切り替え時の未保存確認
-        // （ShellViewModel.cs参照）と同じEditor.CloseAllAsyncをそのまま流用する。
-        _settingsViewModel.ConfirmUnsavedDocumentsAsync = () => shellViewModel.Editor.CloseAllAsync();
-
-        // 機能追加（1.0.25・確認なしの自動更新）: 完了・失敗の通知をステータスバーへ橋渡しする
-        // （StartupCoordinator.AutoUpdateNotice.cs参照）。下の起動時の更新確認より前に配線する。
-        WireAutoUpdateNotice(_settingsViewModel, shellViewModel);
 
         // 機能改善: エディタ・差分表示でのCtrl+マウスホイールでの確定を、常駐の
         // SettingsViewModelへ橋渡しする（SettingsViewModel.SetEditorFontSizeLiveのコメント参照）。
@@ -410,6 +393,8 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
         }
 
         var window = new ShellWindow(shellViewModel);
+        // 更新の表示と終了の配線。下の起動時の確認より前に行う（StartupCoordinator.Update.cs）。
+        WireUpdate(_settingsViewModel, shellViewModel, window);
         MainWindow = window;
 
         // 課題2: 「閉じたときの動作」設定と、トレイの実際の利用可否をウィンドウへ渡す。
@@ -479,22 +464,11 @@ public sealed partial class StartupCoordinator : IAsyncDisposable
         _logger.Info("startup",
             $"操作可能まで {(int)(DateTime.Now - startedAt).TotalMilliseconds} ms");
 
-        // 機能追加（自動更新）: 起動時の更新確認。ウィンドウ表示後にfire-and-forgetで開始し、
-        // 起動そのものを一切ブロックしない（要件: 通信は非同期・起動をブロックしないこと。
-        // 上の「操作可能まで」計測より後ろに置いているのはそのため）。設定がオフなら通信自体を
-        // 行わない（SettingsViewModel.Update.cs・Core.Update.UpdateChecker参照）。通信の失敗は
-        // UpdateChecker側で「確認できなかった」に丸められ例外は投げない契約だが、
-        // 附録A.4（握り潰さない）に倣い、万一の想定外の例外は観測してログへ落とす。
-        //
-        // 仕様変更（v1.0.12・利用者からの追加要望）: 「起動するたびに確認する」の対象は
-        // 利用者が自分で起動したときであり、Graft自身がテーマ変更・データ保存先の移動・
-        // 自動更新の適用後に自己再起動したとき（AppRestart.BuildStartInfo経由の再起動は
-        // すべて該当。<see cref="_isRestartLaunch"/>参照）は対象外とする。短時間に何度も
-        // 再起動が起きる状況（例: 起動直後にクラッシュを繰り返す）でGitHub APIの未認証時
-        // 上限（IPごと1時間60回）を無駄に消費しない、という副次的な効果もあるが、それを
-        // 主目的とした時間ベースのガード（等）は入れていない。自己再起動は「利用者による
-        // 起動」ではないという設計上の理由だけで十分に説明できるため。
-        _ = _settingsViewModel.CheckForUpdateOnStartupAsync(_isRestartLaunch)
+        // 起動時の更新確認。ウィンドウを表示したあとに裏で行い、起動を止めない。見つかっても帯のボタンを出すだけ。
+        // テストや開発用の起動（実行ファイル名が Graft でないもの）では通信しない。
+        _ = _settingsViewModel.CheckForUpdateOnStartupAsync(
+                _isRestartLaunch, UpdatedFromVersion,
+                isSpecialLaunch: System.IO.Path.GetFileNameWithoutExtension(Environment.ProcessPath) != "Graft")
             .ContinueWith(
                 task => _logger?.Error("update", $"起動時の更新確認に失敗しました: {task.Exception!.GetBaseException()}"),
                 CancellationToken.None,

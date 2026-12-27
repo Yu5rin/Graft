@@ -670,6 +670,13 @@ public partial class ShellWindow : Window
     /// </summary>
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        // 更新の準備（ダウンロードから適用する役の起動まで）の最中は閉じさせない。
+        if (IsUpdateInstalling?.Invoke() == true)
+        {
+            e.Cancel = true;
+            return;
+        }
+
         if (_closeBehavior == "tray" && IsTraySupported && !IsForceClosing)
         {
             e.Cancel = true;
@@ -760,6 +767,42 @@ public partial class ShellWindow : Window
     }
 
     private bool _closeConfirmed;
+
+    /// <summary>更新の準備中かを調べる口（StartupCoordinator が設定する）。</summary>
+    public Func<bool>? IsUpdateInstalling { get; set; }
+
+    /// <summary>
+    /// 更新のために終了する。適用する役が引き受けたあとで呼ぶ。未保存の確認はダウンロードの前に
+    /// 済んでいるので繰り返さず、トレイへ隠さずに、通常の終了の後始末（配置やタブの保存）を通す。
+    /// </summary>
+    public void CloseForUpdate()
+    {
+        // 先に子の画面を閉じる。子が「閉じる」を取り消すと本体の Close() も取り消される。設定画面は
+        // 保留中の保存を確定してから閉じ直すため必ず一度取り消すので、確定済みとして閉じさせる
+        // （手動の「今すぐ確認」は設定画面の中にあるので、開いたままここへ来る）。
+        foreach (var child in OwnedWindows.ToArray())
+        {
+            if (child is SettingsWindow settings) settings.CloseForUpdate();
+            else child.Close();
+        }
+
+        var closed = false;
+        void OnClosedForUpdate(object? sender, EventArgs e) => closed = true;
+        Closed += OnClosedForUpdate;
+
+        _closeConfirmed = true;
+        IsForceClosing = true;
+        Close();
+
+        Closed -= OnClosedForUpdate;
+        if (!closed)
+        {
+            // 閉じられなかったら元に戻す。残すと、以後の×が未保存の確認を通らず、編集を黙って失う。
+            _closeConfirmed = false;
+            IsForceClosing = false;
+            Logger?.Warn("shutdown", "更新のために終了できませんでした。");
+        }
+    }
     private bool _closeCheckInProgress;
 
     /// <summary>
