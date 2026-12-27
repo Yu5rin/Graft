@@ -15,11 +15,11 @@ namespace Graft.Tests;
 /// <c>*.old</c>掃除（<see cref="PendingUpdateCleanup.Run"/>）に渡すディレクトリとして
 /// <see cref="AppPaths.BaseDirectory"/>（settings.json等の"データ保存先"）を使っていた。
 /// しかし<c>.old</c>ファイルができるのは常に"実行ファイルが実際に置かれているフォルダ"
-/// （<see cref="Core.Update.SelfUpdateInstaller"/>がGraft.exe等をリネームする場所）であり、
+/// （1.3.x の更新がGraft.exe等をリネームした場所）であり、
 /// 両者は別物。「設定画面からデータ保存先をユーザーフォルダへ移動」した環境では実行ファイルの
 /// フォルダにできた.oldへ一切触れられず、更新のたびに.oldが積み上がり続けていた。
 ///
-/// これはPR #41（<see cref="UpdateInstallDirectoryRegressionTests"/>参照）で修正したのと
+/// これはPR #41で修正したのと
 /// 全く同じ種類の取り違えで、あちらは<c>SettingsViewModel.Update.cs</c>（更新の"インストール先"）
 /// だけを直し、この掃除処理（<c>StartupCoordinator.cs</c>）は取り残されていた。
 ///
@@ -39,7 +39,7 @@ public class PendingUpdateCleanupInstallDirectoryRegressionTests
         var exeDir = ws.CreateDirectory("exe");
         var userDataDir = ws.CreateDirectory("userdata");
         // 「設定画面からデータ保存先をユーザーフォルダへ移動」を実行済みの状態を、
-        // ポインタファイルで模す（UpdateInstallDirectoryRegressionTestsと同じ手法）。
+        // ポインタファイルで模す（自己再起動のテストと同じ手法）。
         DataDirectoryPointer.TryWrite(exeDir, userDataDir).Should().BeTrue();
         foreach (var fileName in UpdateFiles.RequiredFileNames)
         {

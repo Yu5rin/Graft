@@ -670,6 +670,13 @@ public partial class ShellWindow : Window
     /// </summary>
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        // 更新の準備（ダウンロードから適用する役の起動まで）の最中は閉じさせない。
+        if (IsUpdateInstalling?.Invoke() == true)
+        {
+            e.Cancel = true;
+            return;
+        }
+
         if (_closeBehavior == "tray" && IsTraySupported && !IsForceClosing)
         {
             e.Cancel = true;
@@ -760,6 +767,20 @@ public partial class ShellWindow : Window
     }
 
     private bool _closeConfirmed;
+
+    /// <summary>更新の準備中かを調べる口（StartupCoordinator が設定する）。</summary>
+    public Func<bool>? IsUpdateInstalling { get; set; }
+
+    /// <summary>
+    /// 更新のために終了する。適用する役が引き受けたあとで呼ぶ。未保存の確認はダウンロードの前に
+    /// 済んでいるので繰り返さず、トレイへ隠さずに、通常の終了の後始末（配置やタブの保存）を通す。
+    /// </summary>
+    public void CloseForUpdate()
+    {
+        _closeConfirmed = true;
+        IsForceClosing = true;
+        Close();
+    }
     private bool _closeCheckInProgress;
 
     /// <summary>

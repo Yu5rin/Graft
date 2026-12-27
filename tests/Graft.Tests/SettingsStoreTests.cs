@@ -577,37 +577,34 @@ public class SettingsStoreTests
         result.Issues.Should().Contain(i => i.Code == ErrorCode.E404 && i.Detail != null && i.Detail.Contains("tokenRatio"));
     }
 
-    [Fact(DisplayName = "空のupdate.checkUrlは既定値へフォールバックし、理由（空である旨）を含む警告が返る")]
-    public async Task 空のcheckUrlはフォールバックする()
+    [Theory(DisplayName = "空と1.3.xの既定値のupdate.checkUrlは空欄（GitHub）になり、警告は出ない")]
+    [InlineData("")]
+    [InlineData("https://api.github.com/repos/Yu5rin/Graft/releases/latest")]
+    public async Task 既定のcheckUrlは空欄になる(string value)
     {
         using var ws = new TempWorkspace();
         var paths = MakePaths(ws);
-        WriteRawSettings(paths, """{ "update": { "checkUrl": "" } }""");
-        var store = new SettingsStore(paths);
+        WriteRawSettings(paths, $$"""{ "update": { "checkOnStartup": false, "autoInstall": true, "checkUrl": "{{value}}" } }""");
 
-        var result = await store.LoadAsync();
+        var result = await new SettingsStore(paths).LoadAsync();
 
-        result.Value.Update.CheckUrl.Should().Be(new UpdateSettings().CheckUrl);
-        result.Issues.Should().Contain(i => i.Code == ErrorCode.E404 && i.Detail != null
-            && i.Detail.Contains("checkUrl") && i.Detail.Contains("空"));
+        result.Value.Update.CheckUrl.Should().BeEmpty();
+        result.Value.Update.CheckOnStartup.Should().BeFalse("起動時の確認の選択は引き継ぐ");
+        result.Issues.Should().NotContain(i => i.Detail != null && i.Detail.Contains("checkUrl"));
     }
 
-    [Fact(DisplayName = "相対パスのupdate.checkUrlは既定値へフォールバックし、絶対URLでない旨の警告が返る")]
+    [Fact(DisplayName = "相対パスのupdate.checkUrlは空欄へ戻し、理由を知らせる")]
     public async Task 相対パスのcheckUrlはフォールバックする()
     {
         using var ws = new TempWorkspace();
         var paths = MakePaths(ws);
-        // 先頭"/"を付けると.NETのUriクラスがWindows風のfile URIとして解釈してしまう
-        // （UriKind.Absoluteでも成功してしまう）ため、確実に絶対URLとして構築できない
-        // 形（スキームもホストも無い相対参照）をテストデータに使う。
         WriteRawSettings(paths, """{ "update": { "checkUrl": "releases/latest" } }""");
-        var store = new SettingsStore(paths);
 
-        var result = await store.LoadAsync();
+        var result = await new SettingsStore(paths).LoadAsync();
 
-        result.Value.Update.CheckUrl.Should().Be(new UpdateSettings().CheckUrl);
+        result.Value.Update.CheckUrl.Should().BeEmpty();
         result.Issues.Should().Contain(i => i.Code == ErrorCode.E404 && i.Detail != null
-            && i.Detail.Contains("checkUrl") && i.Detail.Contains("絶対URL"));
+            && i.Detail.Contains("checkUrl") && i.Detail.Contains("ドライブ名"));
     }
 
     [Fact(DisplayName = "httpのupdate.checkUrlは既定値へフォールバックし、httpsが必要である旨の警告が返る")]

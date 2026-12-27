@@ -1,7 +1,6 @@
 using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Graft.Core;
-using Graft.Core.Update;
 using Graft.Features;
 using Graft.Infra;
 using Graft.Platform;
@@ -54,80 +53,6 @@ public class MisleadingMessageUiRegressionTests : IDisposable
         }
 
         GC.SuppressFinalize(this);
-    }
-
-    // ==================================================================
-    // B-6: 更新の「最終確認」が、失敗した確認も成功と同じに見せる
-    // ==================================================================
-
-    /// <summary>
-    /// 修正前の挙動（対照）: 確認が3回連続で失敗しても、画面には
-    /// 「最終確認: 2026/09/06 06:26」とだけ表示されていた（失敗はログのwarnにしか残らない）。
-    /// これは「確認した＝最新だった」と読めてしまい、しかも起動時の失敗は画面に何も出さない
-    /// 方針のため、オフラインが続くと利用者は何日でも更新が止まっていることに気づけない。
-    /// </summary>
-    [AvaloniaFact(DisplayName = "B-6: 更新確認に失敗したら「最終確認」に（確認できませんでした）が併記される")]
-    public async Task 更新確認の失敗が最終確認に併記される()
-    {
-        var appPaths = new AppPaths(_root);
-        appPaths.EnsureCoreDirectoriesExist();
-
-        var vm = new SettingsViewModel(
-            appPaths, new NullDialogService(), new AvaloniaUiServices(),
-            releaseFeed: new FakeReleaseFeed(null)); // nullを返す＝通信に失敗した扱い。
-        await vm.InitializeAsync();
-        vm.UpdateCheckOnStartup = true;
-
-        await vm.CheckForUpdateOnStartupAsync(isRestartLaunch: false);
-
-        vm.UpdateLastCheckedAt.Should().NotBeNull("「確認しようとした」事実は従来どおり残す");
-        vm.UpdateLastCheckSucceeded.Should().BeFalse();
-        vm.UpdateLastCheckedText.Should().Contain("（確認できませんでした）",
-            "失敗した確認を成功と同じ見た目にしてはならない（B-6）");
-    }
-
-    [AvaloniaFact(DisplayName = "B-6: 更新確認に成功したら「最終確認」は日時だけ（余計な注記を付けない）")]
-    public async Task 更新確認の成功時は日時だけを表示する()
-    {
-        var appPaths = new AppPaths(_root);
-        appPaths.EnsureCoreDirectoriesExist();
-
-        var vm = new SettingsViewModel(
-            appPaths, new NullDialogService(), new AvaloniaUiServices(),
-            releaseFeed: new FakeReleaseFeed(new GitHubReleaseInfo { TagName = "v0.0.1" }));
-        await vm.InitializeAsync();
-        vm.UpdateCheckOnStartup = true;
-
-        await vm.CheckForUpdateOnStartupAsync(isRestartLaunch: false);
-
-        vm.UpdateLastCheckSucceeded.Should().BeTrue();
-        vm.UpdateLastCheckedText.Should().StartWith("最終確認: ").And.NotContain("確認できませんでした");
-    }
-
-    [AvaloniaFact(DisplayName = "B-6: 失敗のあとに成功すれば、注記は消える")]
-    public async Task 失敗のあと成功すれば注記が消える()
-    {
-        var appPaths = new AppPaths(_root);
-        appPaths.EnsureCoreDirectoriesExist();
-
-        var failing = new SettingsViewModel(
-            appPaths, new NullDialogService(), new AvaloniaUiServices(), releaseFeed: new FakeReleaseFeed(null));
-        await failing.InitializeAsync();
-        failing.UpdateCheckOnStartup = true;
-        await failing.CheckForUpdateOnStartupAsync(isRestartLaunch: false);
-        failing.UpdateLastCheckedText.Should().Contain("（確認できませんでした）");
-
-        var succeeding = new SettingsViewModel(
-            appPaths, new NullDialogService(), new AvaloniaUiServices(),
-            releaseFeed: new FakeReleaseFeed(new GitHubReleaseInfo { TagName = "v0.0.1" }));
-        await succeeding.InitializeAsync();
-        succeeding.UpdateLastCheckedText.Should().Contain("（確認できませんでした）",
-            "画面を開き直した直後は、前回失敗したという記録がそのまま出るはず");
-
-        succeeding.UpdateCheckOnStartup = true;
-        await succeeding.CheckForUpdateOnStartupAsync(isRestartLaunch: false);
-
-        succeeding.UpdateLastCheckedText.Should().NotContain("確認できませんでした");
     }
 
     // ==================================================================
@@ -377,25 +302,5 @@ public class MisleadingMessageUiRegressionTests : IDisposable
         public IScreenInfo Screens => _inner.Screens;
 
         public IUiTimer CreateTimer(TimeSpan interval, Action onTick) => _inner.CreateTimer(interval, onTick);
-    }
-
-    /// <summary>
-    /// Atomフィードは常に「使えない」を返し、GitHub Releases APIだけで確認する経路を
-    /// たどらせる（このテストファイルの関心はAtom優先のオーケストレーションではないため。
-    /// そちらはUpdateCheckerTests側で固定する）。
-    /// </summary>
-    private sealed class FakeReleaseFeed : IReleaseFeed
-    {
-        private readonly GitHubReleaseInfo? _response;
-
-        public FakeReleaseFeed(GitHubReleaseInfo? response) => _response = response;
-
-        public Task<AtomFeedTag?> TryGetLatestTagFromAtomAsync(string checkUrl, CancellationToken ct)
-            => Task.FromResult<AtomFeedTag?>(null);
-
-        public Task<ReleaseFetchResult> GetLatestReleaseAsync(string checkUrl, string userAgent, CancellationToken ct)
-            => Task.FromResult(_response is null
-                ? ReleaseFetchResult.Fail(ReleaseFetchFailureReason.Unknown)
-                : ReleaseFetchResult.Ok(_response));
     }
 }

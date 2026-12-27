@@ -1,18 +1,12 @@
 namespace Graft.Core.Update;
 
-/// <summary>
-/// 自動更新で置き換える配布物のファイル名一覧。<c>tools/New-Release.ps1</c>の
-/// <c>$requiredFiles</c>（win-x64版）と完全に一致させる、単一の情報源。
-///
-/// 【重要】ここに列挙されたファイル以外には一切触れない。ZIPの検証
-/// （<see cref="UpdateZipInspector"/>）はこの一覧に無いファイルが1つでも含まれていたら
-/// 展開そのものを中止する。settings.json・projects.json・back/・logs/ 等の利用者データは
-/// この一覧に含まれておらず、自動更新の経路から物理的に触れない
-/// （置き換え処理はこの一覧のファイル名でしか<c>File.Move</c>/<c>File.Copy</c>を呼ばないため）。
-/// </summary>
+/// <summary>配布物と、更新で使うファイル名の約束。</summary>
 public static class UpdateFiles
 {
-    /// <summary>Windows版配布物（win-x64）の必須ファイル一覧。</summary>
+    /// <summary>
+    /// Windows 版の配布物（zip の中の Graft/ 直下）のファイル一覧。1.3.x の更新処理は中身がちょうどこの6つでないと
+    /// 更新を中止するので、増減させてはならない（release.yml もこの一覧で中身を検査する）。
+    /// </summary>
     public static readonly IReadOnlyList<string> RequiredFileNames = new[]
     {
         "Graft.exe",
@@ -23,30 +17,20 @@ public static class UpdateFiles
         "はじめにお読みください.txt",
     };
 
-    /// <summary>
-    /// 実行中でリネームしたファイルの一時退避に使う接尾辞。指示書の設計どおり
-    /// "Graft.exe" → "Graft.exe.old" のようにリネームする。次回起動時に
-    /// <see cref="PendingUpdateCleanup"/>がこの接尾辞を持つファイルだけを掃除する。
-    /// </summary>
+    public const string ExecutableName = "Graft.exe";
+
+    /// <summary>1.3.x の更新処理が残す退避ファイルの接尾辞（<see cref="PendingUpdateCleanup"/> が次の起動で消す）。</summary>
     public const string OldFileSuffix = ".old";
 
-    /// <summary>配布物ZIP内で、配布アセット名のうちWindows版を見分けるための接尾辞。</summary>
-    public const string WindowsAssetNameSuffix = "-win-x64.zip";
-
-    /// <summary>
-    /// 配布アセット名のうちLinux版を見分けるための接尾辞。Linux版はzipでは実行権限が失われる
-    /// ためtar.gzで配布している（<c>tools/New-Release.ps1</c>・<c>.github/workflows/release.yml</c>）。
-    /// Linuxでは自動の入れ替えを行わないため、今のところリリースの添付を選ぶ判断
-    /// （<see cref="UpdatePlatformPolicy"/>）でしか使わない。
-    /// </summary>
-    public const string LinuxAssetNameSuffix = "-linux-x64.tar.gz";
-
-    /// <summary>
-    /// 自動更新のダウンロード・展開に使う一時作業フォルダの、<c>%TEMP%</c>直下でのフォルダ名。
-    /// 実際の作業フォルダは<c>%TEMP%\GraftUpdate\&lt;GUID&gt;\</c>
-    /// （<see cref="Graft.ViewModels.SettingsViewModel"/>のRunUpdateAsyncが起動のたびに新しい
-    /// GUIDで作る）。<see cref="PendingUpdateWorkDirCleanup"/>が次回起動時に古い残骸を掃除する際、
-    /// 同じ名前を参照する単一の情報源としてここへ集約する。
-    /// </summary>
+    /// <summary>ダウンロードと展開に使う作業フォルダ（%TEMP% 直下）。古いものは次の起動で掃除する。</summary>
     public const string WorkDirectoryRootName = "GraftUpdate";
+
+    /// <summary>導入時に書く「入れたファイルの一覧」。インストーラー・アンインストーラーと同じ名前と書式。</summary>
+    public const string ManifestFileName = "graft-files.txt";
+
+    /// <summary>入れ替えの途中を示す目印。残っていれば退避を消さない。</summary>
+    public const string MarkerFileName = "graft-updating.txt";
+
+    /// <summary>入れ替えのあいだ古いファイルを退避するフォルダ（導入先の直下）。</summary>
+    public const string BackupDirectoryName = "graft-backup";
 }

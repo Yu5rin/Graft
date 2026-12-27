@@ -1,7 +1,7 @@
 namespace Graft.Core.Update;
 
 /// <summary>
-/// 前回の自動更新が成功した場合に残る<c>*.old</c>ファイル（<see cref="SelfUpdateInstaller"/>が
+/// 1.3.x の更新で入れ替えた場合に残る<c>*.old</c>ファイル（旧版が
 /// リネームした旧ファイル）を、次回起動時に掃除する。指示書の設計どおり
 /// 「次回起動時に.oldを削除する」を実装したもの。
 ///

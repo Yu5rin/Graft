@@ -93,19 +93,13 @@ git push origin v1.0.0
   その版に上げるときだけ必要な注意（手で入れ替える手順など）は、変更点の中に `###` で残す。
 - 本文の雛形は `docs/リリース説明_テンプレート.md`（`tools/New-Release.ps1` が `{CHANGES}` に
   `docs/変更履歴.md` の節を、`{DOWNLOADS}` に表を差し込む）。`.github/workflows/release.yml` も同じ形で組み立てる。
-- **照合値ファイル（`.sha256`）**: リリースには書庫ごとに、同じ名前へ `.sha256` を付けたファイル
-  （`Graft-<版>-win-x64.zip.sha256`・`Graft-<版>-linux-x64.tar.gz.sha256`）を添付する。
-  `release.yml` が検査を終えた実物の書庫から `sha256sum` で作る（`tools/New-Release.ps1` も同じ書式で作る）。
-  中身は `sha256sum` と同じ書式の1行（`<64桁の小文字16進>  <ファイル名>`）。本文の「## ダウンロード」の表には
-  載せない（表は書庫だけ）。自動更新は、API から digest が取れないとき（回数上限など）に、書庫の URL に
-  `.sha256` を付けた URL（API ではないので回数上限の対象外）から照合値を取る。
-- **自動更新とリリース本文の関係**: 自動更新（`src/Graft/Core/Update/`）はリリース本文（`body`）も
-  タイトル（`name`）も読まない。API からは `tag_name`・`html_url`・`prerelease`・`assets`
-  （`name`・`browser_download_url`・`size`・`digest`）だけを、Atom フィードからは各エントリのリンク先
-  （タグ）だけを読む。したがって本文の形は自由に変えてよい。守るべきなのは次の3点。
-  - タグは `UpdateVersion` で解釈できる `v1.2.3` の形にする
-  - Windows 版の添付ファイル名は `Graft-<タグから v を除いた版>-win-x64.zip` にする
-    （API に届かないときは、この規則でダウンロード URL を組み立てる。`UpdateAtomFeedLogic.BuildWindowsAssetFileName` 参照）
-  - Windows 版の照合値ファイルの名前は、書庫名に `.sha256` を付けた `Graft-<版>-win-x64.zip.sha256` にし、
-    中身は書庫名と一致するファイル名の `sha256sum` 書式1行にする（`Sha256Verifier.ParseChecksumFile` が読む。
-    合わないものは使われず、SHA256 の照合を省く従来の経路に戻る）
+- **照合値ファイル（`.sha256`）と `latest.json`**: `release.yml` は検査を終えた実物の書庫から、書庫名に
+  `.sha256` を付けたファイル（`sha256sum` 書式の1行）と、社内配布用の `latest.json` を作り、`tools/Install-Graft.ps1`・
+  `tools/Uninstall-Graft.ps1` と一緒に添付する。本文の「## ダウンロード」の表には書庫だけを載せる。
+- **自動更新との約束**（`src/Graft/Core/Update/`。配った版が当てにするので変えない）:
+  - 自動更新はリリース本文もタイトルも読まない。`releases.atom` のタグと、規則で組み立てた添付の URL だけを使う
+  - タグは `v1.2.3` の形。Windows 版の添付名は `Graft-<版>-win-x64.zip`、照合値は同じ名前に `.sha256`
+    （無いと新しい版として知らせない）
+  - Windows 版の zip の中身は `UpdateFiles.RequiredFileNames` の6ファイルのまま（1.3.x は過不足があると更新を中止する）。
+    増やす必要があれば、1.3.x から上げた利用者が残らないことを確かめてから
+  - 「適用する役」の起動引数（`ApplyArguments`）、合図の名前、`graft-files.txt`・`graft-updating.txt`・`graft-backup` の名前

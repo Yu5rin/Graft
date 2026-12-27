@@ -139,7 +139,7 @@ function Get-DownloadRow([string]$Path) {
 # 書庫と同じフォルダに「<書庫名>.sha256」を作る。中身は sha256sum と同じ書式の1行
 # （<64桁の小文字16進>  <ファイル名>、区切りは空白2個、改行はLF、BOMなし）。
 # アプリの自動更新は、GitHub APIの回数上限でdigestが取れないとき、このファイルから照合値を取って
-# SHA256を照合する（src/Graft/Core/Update/Sha256Verifier.cs の ParseChecksumFile が読む書式）。
+# SHA256を照合する（src/Graft/Core/Update/UpdateFeedLogic.cs の ParseChecksum が読む書式）。
 # .github/workflows/release.yml が作るものと同じ形にする。Windows PowerShell 5.1 で動くよう、
 # 書き出しは .NET の API（BOMなしUTF-8。Write-Utf8NoBom）で行う（Set-Content -Encoding UTF8 は
 # 5.1 だとBOMが付く）。作った値は本文の表（Get-DownloadRow）と同じく書庫の実物から計算する。
@@ -412,7 +412,7 @@ if (-not $tarCommand) {
 # ZIPはリポジトリ直下に作るため別途必要）。
 $gitignorePath = Join-Path $repoRoot '.gitignore'
 $gitignoreText = if (Test-Path $gitignorePath) { Get-Content -Path $gitignorePath -Raw -Encoding UTF8 } else { '' }
-foreach ($pattern in @('Graft-*-win-x64.zip', 'Graft-*-linux-x64.tar.gz', 'Graft-*-win-x64.zip.sha256', 'Graft-*-linux-x64.tar.gz.sha256')) {
+foreach ($pattern in @('Graft-*-win-x64.zip', 'Graft-*-linux-x64.tar.gz', 'Graft-*-win-x64.zip.sha256', 'Graft-*-linux-x64.tar.gz.sha256', 'latest.json')) {
     if ($gitignoreText -notmatch [regex]::Escape($pattern)) {
         $addition = ("`n# tools\New-Release.ps1 が作るリリース用の配布物`n" + $pattern + "`n")
         Add-Content -Path $gitignorePath -Value $addition -Encoding UTF8
@@ -519,6 +519,14 @@ if ($linuxArchiveCreated) {
     Write-Host ('  ' + (Get-Content -Path $resolvedTarChecksumPath -Raw).TrimEnd())
 }
 
+# 社内配布用の latest.json（.github/workflows/release.yml と同じ形）。zip と同じ場所へ置いて使う。
+$manifestJsonPath = Join-Path (Split-Path $resolvedZipPath -Parent) 'latest.json'
+$zipName = Split-Path $resolvedZipPath -Leaf
+$zipHash = (Get-FileHash -Path $resolvedZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$manifestJson = [ordered]@{ version = $resolvedVersion; file = $zipName; sha256 = $zipHash; notes = '' } | ConvertTo-Json
+Write-Utf8NoBom -Path $manifestJsonPath -Text $manifestJson
+Write-Host "書き出し: $manifestJsonPath"
+
 # ============================================================================
 # リリース本文の下書きを書き出す
 # ============================================================================
@@ -579,5 +587,8 @@ if ($linuxArchiveCreated) {
 } else {
     Write-Host '     （Linux版のtar.gzは作られませんでした。上の警告を参照してください）'
 }
+Write-Host "     $manifestJsonPath"
+Write-Host ('     ' + (Join-Path $PSScriptRoot 'Install-Graft.ps1'))
+Write-Host ('     ' + (Join-Path $PSScriptRoot 'Uninstall-Graft.ps1'))
 Write-Host ''
 Write-Host '=== 完了 ==='

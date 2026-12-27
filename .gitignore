@@ -26,3 +26,6 @@ Graft-*-linux-x64.tar.gz.sha256
 
 # リボンの書き換えの実機検証（docs/Windows実機検証手順.md 6-32）で書き出す検証用のブック
 ribbon-probe/
+
+# tools\New-Release.ps1 が作るリリース用の配布物
+latest.json

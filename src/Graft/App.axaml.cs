@@ -143,6 +143,7 @@ public partial class App : Application
         // （AppRestart.BuildStartInfoが付与する。AppRestart.IsRestartLaunchのコメント参照）。
         // 再起動由来の場合に限り、多重起動防止Mutexの取得に失敗しても短時間リトライする。
         var isRestartLaunch = AppRestart.IsRestartLaunch(desktop.Args);
+        _coordinator.UpdatedFromVersion = Core.Update.ApplyArguments.Value(desktop.Args, Core.Update.ApplyArguments.UpdatedFromSwitch);
         if (!await _coordinator.TryAcquireSingleInstanceAsync(isRestartLaunch).ConfigureAwait(true))
         {
             // 既に起動中の場合は既存ウィンドウを前面へ表示済み（StartupCoordinator側）。
@@ -302,6 +303,8 @@ public partial class App : Application
             await _coordinator.DisposeAsync().ConfigureAwait(true);
         }
 
+        // 自己再起動では、次のプロセスが起動する前に起動中の錠を手放す（UIスレッド＝取ったスレッドで呼ばれる）。
+        StartupGate.Release();
         _cleanupCompleted = true;
     }
 
