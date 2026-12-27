@@ -58,6 +58,7 @@ public static class ApplyRole
             if (!host.WaitForExit(args.ParentProcessId, ParentExitTimeout))
             {
                 host.Log("適用: 旧版が終了しませんでした。");
+                Release(); // 通知を閉じるまで錠を持つと、終了して起動し直した利用者が「更新中」で止められる。
                 host.Notify("Graft が終了しなかったため、更新を中止しました。");
                 return 1; // 旧版はまだ動いているので起動しない。
             }

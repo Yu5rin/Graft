@@ -295,6 +295,10 @@ public sealed partial class SettingsViewModel
 
         // 保存の確認は、ダウンロードの前に済ませる。
         if (ConfirmUnsavedDocumentsAsync is { } confirm && !await confirm().ConfigureAwait(true)) return;
+        // 設定画面の書きかけ（保存できないテンプレートなど）も同じ。終了のときは確認せずに閉じる。
+        await FlushPendingSaveAsync().ConfigureAwait(true);
+        if (await ConfirmCloseAsync().ConfigureAwait(true) is not null) return;
+        await FlushPendingSaveAsync().ConfigureAwait(true);
 
         var before = DocumentStateSnapshot?.Invoke();
         var work = Path.Combine(Path.GetTempPath(), UpdateFiles.WorkDirectoryRootName, Guid.NewGuid().ToString("N"));

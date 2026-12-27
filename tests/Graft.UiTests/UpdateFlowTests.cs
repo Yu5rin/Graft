@@ -6,10 +6,13 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using FluentAssertions;
+using Graft.Core;
 using Graft.Core.Update;
 using Graft.Infra;
 using Graft.Platform;
 using Graft.ViewModels;
+using Graft.Views;
+using Graft.Features;
 using Xunit;
 
 namespace Graft.UiTests;
@@ -213,6 +216,33 @@ public sealed class UpdateFlowTests : IDisposable
         h.Exits.Should().Be(1);
         h.Dialogs.ProgressClosed.Should().Be(1);
         h.Vm.IsInstallingUpdate.Should().BeFalse();
+    }
+
+    [AvaloniaFact(DisplayName = "設定画面を開いたままの更新でも、本体の画面まで閉じる")]
+    public async Task 設定画面を開いたまま終了する()
+    {
+        // 手動の確認の入口は設定画面の中にある。子の画面が「閉じる」を取り消すと本体も閉じず、
+        // 適用する役が待ち切れずに中止していた（未保存の確認も外れたままになっていた）。
+        var h = await CreateAsync();
+        var appPaths = new AppPaths(Path.Combine(_root, Guid.NewGuid().ToString("N")));
+        appPaths.EnsureCoreDirectoriesExist();
+        var shell = StartupCoordinator.BuildShellViewModel(
+            appPaths, new Settings(), new SettingsStore(appPaths), new PatchQueue(appPaths), new ProjectStore(appPaths),
+            new RevisionStore(appPaths), new RevisionRestorer(appPaths), h.Dialogs, new AvaloniaUiServices(), openSettings: () => { });
+        var main = new ShellWindow(shell) { Width = 1280, Height = 800 };
+        var mainClosed = false;
+        main.Closed += (_, _) => mainClosed = true;
+        main.Show();
+        var settings = new SettingsWindow(h.Vm);
+        var settingsClosed = false;
+        settings.Closed += (_, _) => settingsClosed = true;
+        _ = settings.ShowDialog(main);
+        Dispatcher.UIThread.RunJobs();
+
+        main.CloseForUpdate();
+
+        settingsClosed.Should().BeTrue();
+        mainClosed.Should().BeTrue();
     }
 
     [AvaloniaFact(DisplayName = "照合値が一致しなければ、起動せず理由を知らせて終了しない")]

@@ -290,7 +290,7 @@ public class UpdateInstallTests
 
         ApplyRole.Run(Args(target), stage, host).Should().Be(1);
 
-        host.Events.Should().Equal("lock", "ready", "wait", "notify", "unlock");
+        host.Events.Should().Equal("lock", "ready", "wait", "unlock", "notify");
         ShouldBeOld(target);
     }
 
